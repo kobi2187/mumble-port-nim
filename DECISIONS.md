@@ -1,0 +1,265 @@
+# DECISIONS (append-only)
+
+## 2026-12-19 — Project decomposition and boundaries
+
+**Status:** Accepted (draft for implementation).
+
+Split the port into two independent Nim packages mirroring the upstream libraries,
+plus tests/examples:
+
+- `nimmumble/` — port of libmumble. Submodules: base utilities (types/endian/base64/
+  hash/crypt/cryptocb2), identity/FFI (key/cert/opus), wire layer (ip/endpoint/
+  protobuf/message/pack/packetdatastream), transport (socket/monitor/tcp/udp/tls/
+  connection/peer), `lib`.
+- `nimxound/` — port of libxound. Submodules: types, backend vtable/dispatch,
+  engine, flux, node, dummy backend, platform backends (`backends/alsa`, `oss`,
+  `pulse`, `sndio`, `pipewire`, `wasapi`).
+- Tests live beside each package; examples reproduce upstream usage patterns.
+
+Rationale: matches upstream dependency direction, keeps each package independently
+testable, and puts all native FFI behind narrow internal modules.
+
+## 2026-12-19 — SURVEY: protocol serialization (protobuf)
+
+**Examined:**
+- Upstream `libmumble/src/Pack.cpp` + generated protobuf C++ (`protoc` required).
+- `protobuf` (PMunch/protobuf-nim): pure Nim, macro-based, supports proto2/3.
+- `nimproto3` / `nimpb` / `nimpb_protoc`: rely on `protoc` or C++ runtime.
+- `protobuf_serialization`: heavier dependency, less direct control over exact
+  presence/default semantics used by `Pack.cpp`.
+
+**Decision:** Build a small pure-Nim protobuf wire reader/writer in
+`nimmumble/protobuf.nim` and hand-map the static Mumble schemas (27 TCP, 2 UDP
+message types) in `message.nim`/`pack.nim`.
+
+**Why:** No `protoc` installed; user requires network protocol pure Nim; the
+schema is fixed and small; exact upstream field-number/wire-type/presence behavior
+is directly auditable next to `MumbleTCP.proto`/`MumbleUDP.proto`. Rejected pulling
+generated code or a C++ runtime; rejected macro package because it adds a dependency
+for a static schema and risks subtle proto2 presence/default differences. Reversible:
+wire codec is isolated behind `encode`/`decode` procs.
+
+## 2026-12-19 — SURVEY: crypto and hashing (OpenSSL FFI)
+
+**Examined:** OpenSSL 3 (`libcrypto.so.3`, `libssl.so.3`, dev headers present),
+Nim stdlib (`std/sha1`, `std/md5`, no SHA-256/AES/TLS/X509), pure-Nim crypto
+packages (`nimcrypto`, etc.).
+
+**Decision:** Adopt OpenSSL via hand-written FFI for `Hash` (EVP_MD), `Crypt`
+(EVP_CIPHER incl. AES-GCM), AES block primitive used by OCB2, `Cert`/`Key`
+(X509/PEM/EVP_PKEY), and TLS (`SSL_*`). Keep OCB2 mode composition, Base64, and
+protocol logic in pure Nim.
+
+**Why:** OpenSSL is the upstream dependency, is mature and installed, and gives
+identical behavior/test vectors. Primitive calls stay behind `hash.nim`,
+`crypt.nim`, `cert.nim`, `key.nim`, `tls.nim`; OCB2 composition is Nim.
+
+## 2026-12-19 — SURVEY: Opus (libopus dynamic FFI)
+
+**Examined:** upstream `libmumble/src/Opus.cpp` wraps `libopus`; runtime
+`libopus.so.0` present, dev headers/symlink absent.
+
+**Decision:** Adopt libopus via `std/dynlib` FFI (`libopus.so.0`, fallback
+`libopus.so`/`libopus.0.dylib`/`opus.dll`) with Nim `Opus` wrapper implementing all
+upstream logic (presets, DTX/phase inversion/VBR, packet inspection helpers).
+
+**Why:** Reimplementing Opus would be enormous and violate "leverage mature libs";
+dynamic loading matches upstream's zero-build-dependency portability and works
+without `libopus.so` dev symlink. Isolated behind `opus.nim`.
+
+## 2026-12-19 — SURVEY: IP/Endpoint handling
+
+**Examined:** upstream depends on `ipxx` (header-only C++ wrapper around
+sockaddr storage, IPv4/IPv6, scopes, subnet masks). Nim stdlib has `std/net`
+(high-level, no direct sockaddr storage/scope semantics) and `std/nativesockets`
+(low-level). No mature standalone Nim package matching full API found in nimble
+search.
+
+**Decision:** Build pure-Nim `ip.nim`/`endpoint.nim` porting `ipxx` value semantics
+(IPv4/IPv6 union, ports, scopes, family/sockaddr conversion, wildcard/loopback,
+subnet/mask helpers actually used). Use Nim stdlib where suitable for address
+parsing/formatting.
+
+**Why:** Small, stable surface (~900 lines upstream incl. unused extras), pure Nim
+requirement for protocol library, avoids C++ dep. Reversible behind `IP`/`Endpoint`
+types.
+
+## 2026-12-19 — SURVEY: Base64 / hashing / threading / audio transports
+
+- **Base64:** implement upstream-compatible Base64 in pure Nim (upstream custom
+  decoder semantics; verify against TestBase64 vectors) rather than relying on
+  `std/base64` differences.
+- **Threading/monitor:** use Nim `std/threads`/`std/locks` and POSIX `poll`/`epoll`
+  wrapper (upstream has epoll/poll/wepoll abstraction). Isolated in `monitor.nim`,
+  `peer.nim`, `connection.nim`.
+- **Audio backends:** adopt system libraries through FFI: ALSA (link `-lasound`,
+  headers present), PulseAudio/PipeWire/Sndio (dynamic loading via `std/dynlib`
+  matching upstream), OSS (POSIX device/ioctl). Native headers for Pulse/PipeWire
+  are absent/partial; declare minimal ABI structs/symbols as upstream does with its
+  bundled 3rdparty headers.
+- **Dummy backend:** upstream references `Dummy_Impl` only under `HAS_DUMMY`, but
+  no implementation ships in the repo. We add a pure-Nim `Dummy` backend (virtual
+  clock/processed frames, no hardware) enabled for deterministic tests, documented
+  as a port extension.
+
+## 2026-12-19 — Wire navigation
+
+Working notes live in `ARCHITECTURE.md`; progress in `STATE.md`/`BACKLOG.md`.
+Upstream references cloned under `/tmp/opencode/ref/{libmumble,libxound,ipxx}`.
+
+## 2026-12-19 — REVISED SURVEY: protobuf (adopt `protobuf_serialization`)
+
+**Status:** Supersedes the earlier draft "build a small wire codec" entry after
+the completed survey and compile/run spike with Nim 2.3.1.
+
+**Examined:**
+- `PMunch/protobuf-nim` 0.5.4 (MIT, last push 2023-10): proto3 only, no
+  optional/required; cannot decode MumbleTCP proto2.
+- `YesDrX/nimproto3` (new, 5 stars), `oskaritimperi/nimpb` (2021, needs protoc),
+  `nimpb_protoc` — too new, stale, or require `protoc`.
+- `status-im/nim-protobuf-serialization` v0.6.2 (MIT/Apache-2.0, active 2026,
+  Nim >= 2.2.6, pure Nim). deps: faststreams 0.6, npeg 1.3, serialization 0.5.5,
+  stew 0.6.5, unittest2 0.3 (all pure Nim and already available).
+
+**Spike results (installed locally with nimble, compiled with Nim 2.3.1):**
+- proto2 `PBOption[default]` optional fields with explicit presence, `required`
+  fields rejected when missing, default values returned when absent, packed and
+  unpacked repeated fields, nested messages, `oneof` + oneof-based message
+  merging, unknown fields skipped, proto3 implicit defaults and oneof.
+- Enums require `{.ext.}` plus `import protobuf_serialization/std/enums`;
+  `PBOption`'s generic parameter is the default *value* (e.g. `PBOption[0'i32]`,
+  `PBOption[false]`, `PBOption[default(string)]`, `PBOption[default(MyEnum)]`).
+- Library ships conformance/malformed/truncation tests and rejects invalid /
+  truncated wire data with `ProtobufReadError`.
+
+**Decision:** Adopt `protobuf_serialization` >= 0.6.2 as a nimble dependency.
+Declare the static MumbleTCP proto2 and MumbleUDP proto3 message types manually
+in `nimmumble/message.nim` next to field-number comments copied from the upstream
+`.proto` files. Keep it behind `nimmumble/proto.nim` (`encode`/`decode` helpers
+and error translation) so the dependency can be swapped without touching callers.
+
+**Why reversed:** The earlier draft assumed no suitable library existed; in fact
+the Status library supports all proto2/proto3 features Mumble needs and has
+battle-tested malformed-input handling. Reusing it reduces bug surface versus
+hand-writing a codec, keeps everything pure Nim, and avoids `protoc`/C++ runtime.
+Reversible behind `proto.nim`.
+
+## 2026-12-19 — REVISED SURVEY: hashing/ciphers (nimcrypto + pure Nim AEAD)
+
+**Status:** Supersedes the earlier draft OpenSSL-EVP decision for `Hash`/`Crypt`
+(OpenSSL remains the choice for X.509/TLS; see next entry).
+
+**Examined:** `cheatfate/nimcrypto` (local 0.6.2, latest 0.7.3; pure Nim, MIT)
+provides MD5/SHA1/SHA2/SHA3-Keccak/BLAKE2/RIPEMD160, AES (ECB/CBC/CFB/OFB/CTR/GCM
+via `rijndael` + `bcmode`), Blowfish/Twofish, and OS CSPRNG (`sysrand`). No
+ChaCha20-Poly1305 in 0.7.3. Nim stdlib has only MD5/SHA1 and wrappers for OpenSSL.
+
+**Decision:**
+- `hash.nim`: wrap nimcrypto contexts for upstream test names (SHA512, SHA3-512,
+  BLAKE2b512) and common EVP-style digest names (MD5, SHA1, SHA224/256/384/512,
+  SHA3-*, BLAKE2b/s); unsupported names return failure.
+- `crypt.nim`: wrap nimcrypto AES modes with manual PKCS#7 padding (upstream
+  padding toggle) and AES-GCM (no padding); implement ChaCha20-Poly1305 (RFC 8439)
+  in pure Nim; support OpenSSL-style names (`AES-128/192/256-{ECB,CBC,CFB,OFB,CTR,
+  GCM}`, `ChaCha20-Poly1305`), case-insensitive. Return `false`/`0` for unsupported
+  names/operations instead of crashing.
+- `cryptocb2.nim`: pure-Nim OCB2 composition using an AES-128-ECB block primitive
+  from nimcrypto (no OpenSSL dependency).
+- Randomness: stdlib/OS CSPRNG via nimcrypto `sysrand` (maps to getrandom/urandom).
+
+**Why:** Pure Nim crypto keeps hash/cipher/crypto-composition behavior in-repo,
+portable, and testable with NIST/RFC/upstream vectors; nimcrypto is mature and
+already cached; OpenSSL EVP offers no advantage here and adds FFI surface.
+ChaCha20-Poly1305 is small enough to own with RFC 8439 vectors (rejected
+BearSSL C primitives for pure-Nim goal; rejected stale `nim-openssl-evp`).
+
+## 2026-12-19 — SURVEY: TLS/X.509/key (OpenSSL 3 behind `TlsTransport` seam)
+
+**Examined:** Nim stdlib `std/openssl` wrapper (present, links libssl/libcrypto),
+Nim `std/net` SSL, `nim-bearssl` 0.2.5 (bundled BearSSL C, TLS 1.0–1.2 only,
+raw x509 API with pluggable `br_x509_class`, no high-level cert API),
+`status-im/nim-chronos` TLS stream (BearSSL, brings async runtime), `nimtls`
+(2026, one commit, unproven), upstream libmumble (OpenSSL EVP/SSL/X509).
+
+**Decision:** Use system OpenSSL 3 via the Nim stdlib `std/openssl` wrapper plus a
+small internal FFI extension for X.509/PEM/key/verify-callback/fingerprint needs,
+wrapped in `tls.nim` behind an internal transport seam. System OpenSSL 3 gives
+TLS 1.3, matches upstream behavior and cert/key formats. Reject BearSSL as the
+default because TLS 1.2-only and weak high-level cert/key ergonomics; keep seam so
+it could be added later. Reject chronos/nimtls (async runtime mismatch / unproven).
+
+**Security deviation from upstream:** upstream's `verifyCallback` always returns 1
+(accepts any peer cert). Port exposes an explicit `CertVerifyPolicy`:
+`cvMumbleCompat` (default; accept Mumble self-signed certs, record chain and
+SHA-256 fingerprint for identity checks), `cvPinned` (require configured
+fingerprint), `cvStrict` (CA/hostname verification via OpenSSL). Document that
+`cvMumbleCompat` does not authenticate TLS peers by CA; identity relies on
+certificate fingerprints/pinning. All policies expose peer chain/fingerprint.
+
+## 2026-12-19 — SURVEY: audio backends (pure core + direct system FFI)
+
+**Examined:** upstream libxound (engine/flux/node + ALSA/OSS/Pulse/Sndio/PipeWire/
+WASAPI vtable backends), `beef331/miniaudio` 0.1.2 (MIT, futhark-generated
+miniaudio wrapper; submodule uninitialized in checkout; high-level playback/capture
+engine, not CrossAudio's engine/flux/node/filters model), `nimble` audio packages
+(alsa 0.1.0 wrapper, sdl2), system runtime libs (asound, pulse, pipewire, sndio).
+
+**Decision:** Keep the CrossAudio backend/engine/flux/node model in pure Nim.
+Implement Linux backends as narrow modules: ALSA via direct FFI (link/header or
+dynlib `libasound.so.2`), OSS via POSIX device/ioctl, PulseAudio/Sndio/PipeWire
+via `std/dynlib` loading with minimal ABI declarations. Do not adopt miniaudio:
+it does not expose libxound's engine/flux/node/filter semantics and cannot serve
+as a drop-in backend for the ported API. Add pure-Nim Dummy backend extension for
+deterministic tests (upstream ships no Dummy implementation).
+
+## 2026-12-19 — SECURITY: port hardening and documented deviations
+
+Upstream hazards found during reading, and the port's required handling:
+- TLS peer verification disabled (`verifyCallback` returns 1) → explicit
+  `CertVerifyPolicy` above; `cvMumbleCompat` is explicit, not silent.
+- `CryptOCB2` is the legacy Mumble voice mode; upstream already includes the
+  eprint 2019/311 counter-cryptanalysis workarounds. Port keeps OCB2 isolated in
+  `cryptocb2.nim`, validates key/nonce/tag/out buffer lengths, uses constant-time
+  tag comparison, rejects malformed/truncated inputs, and documents OCB2 as legacy.
+- `setCert` ignores `SSL_add1_chain_cert` failures → check every OpenSSL return
+  value and fail cleanly on chain/cert errors.
+- Raw native handles (`handle()`) and `std::string_view` keys coupling public API
+  to lifetimes → do not expose raw handles in public Nim API; use owned value
+  types/Nim strings and explicit `openArray`/sink boundaries.
+- Untrusted network/DER parsing: bounded lengths, checked integer conversions,
+  no panics on malformed input; protobuf/truncation errors become exceptions or
+  failed decode results at module boundaries.
+- Ignored return values → check and propagate failures at API boundaries;
+  document any intentional best-effort behavior.
+
+All deviations from upstream API/behavior must be listed in module docs.
+
+## 2026-12-19 — M0 scaffold and testing convention
+
+Nimble packages `nimmumble` (`src/nimmumble.nim`, submodules under
+`src/nimmumble/`) and `nimxound` (`src/nimxound.nim`, submodules/backends under
+`src/nimxound/`). Tests per package under `tests/` with `tests/config.nims`
+adding `../src`, block/`doAssert` tests named `t*.nim`, and auto-discovering
+`tests/tester.nim`. Run debug, `-d:release`, `-d:danger` and ASan where unsafe
+code/FFI is involved. Milestones tracked in BACKLOG.md; every milestone starts
+with a small spike/PoC and only closes after tests pass.
+
+## 2026-12-19 — Base64 stdlib reuse, libsodium survey, walking-skeleton CLI
+
+- **Base64:** replaced hand-written codec internals with `std/base64`; keep only
+  upstream buffer-size helpers and strict validation (`Base64Error`) in
+  `base64.nim`, preserving upstream vectors/regression tests.
+- **ChaCha20-Poly1305 / nimsodium:** examined `puffball1567/nimsodium` 0.2.4
+  (high-level safe wrapper). Public API only exposes XChaCha20-Poly1305 with
+  random nonces and 16-byte MAC; no explicit 12-byte IETF nonce or detached
+  truncated tag (Mumble uses 3-byte tag prefixes), and raw bindings are private.
+  Plan: thin direct libsodium FFI (`libsodium.so`, system package) exposing
+  `crypto_aead_chacha20poly1305_ietf_*`, `crypto_stream_chacha20_ietf`, and
+  Poly1305 for constant-time truncated-tag verification; keeps internal code
+  small and reuses mature crypto. Spike verified RFC 8439 §2.8.2 vector and
+  failure on tampered tag. Rejected hand-writing ChaCha20/Poly1305 primitives.
+- **Walking skeleton:** added `tools/mumblecli.nim` + `tools/config.nims`, and
+  re-exported implemented modules from `nimmumble.nim`. CLI has `version`,
+  `base64`, `hash`, and `spike list|NAME|all` commands; spike checks use explicit
+  runtime `require` (not compiled-out `doAssert`) so `-d:danger` builds still
+  fail correctly. New milestone spikes register in the same dispatch.

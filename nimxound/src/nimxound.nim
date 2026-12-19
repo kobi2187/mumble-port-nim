@@ -1,0 +1,6 @@
+## Pure-Nim port of `mumble-voip/libxound` (CrossAudio).
+##
+## The package is split into small modules under `nimxound/`; this umbrella
+## module re-exports the public surface as modules are implemented.
+
+const nimxoundVersion* = "0.1.0"

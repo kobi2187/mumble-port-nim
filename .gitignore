@@ -1,0 +1,20 @@
+# Nim build outputs
+nimcache/
+*.o
+*.a
+*.so
+*.exe
+
+# Compiled test binaries (test sources remain tracked)
+/nimmumble/tests/t*
+!/nimmumble/tests/t*.nim
+!/nimmumble/tests/tester.nim
+!/nimmumble/tests/config.nims
+/nimxound/tests/t*
+!/nimxound/tests/t*.nim
+!/nimxound/tests/tester.nim
+!/nimxound/tests/config.nims
+
+# Compiled CLI and module smoke binaries
+/tools/mumblecli
+/nimmumble/src/nimmumble/crypt
