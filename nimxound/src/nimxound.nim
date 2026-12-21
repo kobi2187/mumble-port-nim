@@ -11,3 +11,7 @@ export types, backend, engine, flux, dummy
 when defined(linux):
   import ./nimxound/backends/alsa
   export alsa
+
+when defined(freebsd):
+  import ./nimxound/backends/oss
+  export oss

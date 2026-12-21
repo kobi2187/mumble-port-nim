@@ -288,3 +288,15 @@ with a small spike/PoC and only closes after tests pass.
   module showed none compile (see STATE.md). Committed as WIP in d1ea426; BACKLOG M2
   boxes and ARCHITECTURE statuses reverted to reflect that. Policy: a module is BUILT
   only after its tests pass; drafts stay marked DRAFT.
+
+## 2026-12-21 — OSS backend
+
+- OSS4 ioctl numbers/structs are `importc`'d from `<sys/soundcard.h>` rather than
+  copied (encoding differs per OS). Linux's header is OSS3-only, so the backend is
+  opt-in there (`-d:withOss`, OSS4 include path); `nimxound.nim` imports it on FreeBSD.
+  Rejected: vendoring upstream's 2137-line OSS4 header (licence/size) and hand-coded ioctl numbers.
+- Upstream defects fixed: unchecked `open` (ioctl on fd -1); ignored negotiated
+  format/channels/rate (now `ecNegotiate`, rate reported via config); uninterruptible
+  blocking `read`/`write` (now non-blocking + bounded `poll`); arbitrary node paths
+  (now `/dev/` whitelist, no `..`); `strrchr(...)+1` null deref in node listing.
+- **Unverified:** no OSS device on the dev machine; device streaming is untested.

@@ -55,7 +55,7 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `include/crossaudio/Flux.h`, `src/Flux.{c,h}` | `nimxound/flux.nim` | `tests/tdummy.nim`, `tests/tbackend.nim` | DONE |
 | `src/Node.{c,h}` | `nimxound/node.nim` | N/A | N/A (folded into `types.nim`: `Node` is a value type, no manual free) |
 | `src/backends/ALSA/{ALSA,Engine,Flux}.*` | `nimxound/backends/alsa.nim` | `tests/tbackend_alsa.nim` (null PCM; skips without libasound) | DONE |
-| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (graceful skip) | PLANNED |
+| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (helpers + failure paths; skips without OSS4 headers) | PARTIAL (device path unverified) |
 | `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (graceful skip) | PLANNED |
 | `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (graceful skip) | PLANNED |
 | `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | PLANNED |
