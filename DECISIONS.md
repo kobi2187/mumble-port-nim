@@ -389,3 +389,19 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
 - Differs from upstream: `decode` replaces list contents instead of appending, leaves the output
   untouched on failure, and `$AuthenticateMsg` omits password and tokens (log safety).
 - PORT_MAP.md marked unbuilt nimmumble modules DONE; corrected to match ARCHITECTURE.md.
+
+## 2026-12-21 — All messages, IP and Endpoint
+
+- `protocodec.nim`: field numbers are pragmas on plain objects and one generic codec derives the wire
+  format, instead of ~1200 lines of per-message conversion. UDP (proto3, 2 messages) is hand-written.
+- Presence: ids upstream marks unset with `UINT32_MAX`, and every optional field of ChannelState,
+  UserState and ServerConfig, are `Option`. Upstream always writes all fields and reads absent ones as
+  0, so a partial UserState ("muted") decodes as also renamed and moved to channel 0. Deliberate divergence.
+- Missing `required` fields fail decoding; unknown enum values are ignored (both as protobuf).
+- Certificates in UserStats stay DER bytes: a bad certificate does not fail the message, and the wire
+  layer does not depend on OpenSSL.
+- Reference vectors: Google protobuf + the real .proto files (`tests/data/gen_messages.py`), every field
+  distinct, plus all truncations and all single-bit flips.
+- `IP` is the stdlib `IpAddress` (ipxx rejected: stdlib covers it); 4/16-byte forms normalize mapped
+  addresses. `Endpoint` converts through `sockaddr_in6`; scope ids unsupported.
+- Legacy ping is parsed bytewise; upstream casts the packet to a struct in host byte order.

@@ -25,7 +25,8 @@ func unzigzag*(v: uint64): int64 = int64(v shr 1) xor -int64(v and 1)
 
 func initProtoWriter*(): ProtoWriter = ProtoWriter()
 
-proc rawVarint(w: var ProtoWriter, v: uint64) =
+proc putRawVarint*(w: var ProtoWriter, v: uint64) =
+  ## A bare varint without a tag (for packed lists).
   var x = v
   while x >= 0x80:
     w.bytes.add byte(x and 0x7F) or 0x80
@@ -33,10 +34,10 @@ proc rawVarint(w: var ProtoWriter, v: uint64) =
   w.bytes.add byte(x)
 
 proc tag(w: var ProtoWriter, field: uint32, wt: WireType) =
-  w.rawVarint((uint64(field) shl 3) or uint64(ord(wt)))
+  w.putRawVarint((uint64(field) shl 3) or uint64(ord(wt)))
 
 proc putVarint*(w: var ProtoWriter, field: uint32, v: uint64) =
-  w.tag(field, wtVarint); w.rawVarint(v)
+  w.tag(field, wtVarint); w.putRawVarint(v)
 
 proc putBool*(w: var ProtoWriter, field: uint32, v: bool) =
   w.putVarint(field, uint64(ord(v)))
@@ -50,7 +51,7 @@ proc putFixed64*(w: var ProtoWriter, field: uint32, v: uint64) =
   for i in 0 ..< 8: w.bytes.add byte((v shr (8 * i)) and 0xFF)
 
 proc putBytes*(w: var ProtoWriter, field: uint32, data: openArray[byte]) =
-  w.tag(field, wtLen); w.rawVarint(uint64(data.len)); w.bytes.add data
+  w.tag(field, wtLen); w.putRawVarint(uint64(data.len)); w.bytes.add data
 
 proc putString*(w: var ProtoWriter, field: uint32, s: string) =
   w.putBytes(field, s.toOpenArrayByte(0, s.high))
@@ -82,7 +83,7 @@ proc next*(r: var ProtoReader, field: var uint32, wt: var WireType): bool =
   if r.failed: return false
   let w = t and 7
   let f = t shr 3
-  if f == 0 or f > 0x1FFF_FFFF'u64 or w notin {0'u64, 1, 2, 5}:
+  if f == 0 or f > 0x1FFF_FFFF'u64 or w notin [0'u64, 1, 2, 5]:
     r.failed = true; return false
   field = uint32(f); wt = WireType(w)
   true
@@ -112,3 +113,11 @@ proc skip*(r: var ProtoReader, wt: WireType) =
   of wtFixed64: discard r.fixedN(8)
   of wtFixed32: discard r.fixedN(4)
   of wtLen: discard r.lenDelimited()
+
+proc putFloat*(w: var ProtoWriter, field: uint32, v: float32) =
+  w.putFixed32(field, cast[uint32](v))
+
+proc float32Value*(r: var ProtoReader): float32 = cast[float32](r.fixed32())
+
+proc fail*(r: var ProtoReader) = r.failed = true
+  ## For callers that find a well-formed field with an invalid value.

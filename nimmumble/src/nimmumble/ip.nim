@@ -1,76 +1,32 @@
-import strutils
+## IP addresses (upstream `mumble::IP`, an alias of `ipxx::Address`).
+##
+## Uses the stdlib `IpAddress`; this module adds only what the protocol needs:
+## the 16-byte form, in which IPv4 travels as `::ffff:a.b.c.d`.
 
-## Pure Nim IP address types (IPv4/IPv6)
-## Ported from libmumble semantics, using Nim's std net module
+import std/[net, options]
+export net.IpAddress, net.IpAddressFamily, net.parseIpAddress, net.isIpAddress,
+  net.`==`, net.`$`
 
-## IPv4 address (4 bytes)
-type IPv4 = object
-  ip: uint32  ## stored in network byte order (big-endian)
+type IP* = IpAddress
 
-## IPv6 address (16 bytes)
-type IPv6 = object
-  ip: seq[byte]  ## 16 bytes, stored in network byte order
+const mappedPrefix = [0'u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF]
 
-## Helper procs
+func toV6Bytes*(ip: IP): array[16, byte] =
+  ## IPv6 bytes in network order; IPv4 becomes a mapped address.
+  case ip.family
+  of IpAddressFamily.IPv6: result = ip.address_v6
+  of IpAddressFamily.IPv4:
+    for i, b in mappedPrefix: result[i] = b
+    for i, b in ip.address_v4: result[12 + i] = b
 
-## Create an IPv4 address from 4 octets (host byte order).
-proc ip4_from_parts(a: uint8, b: uint8, c: uint8, d: uint8): IPv4 =
-  IPv4(ip: (uint32(a) shl 24) or (uint32(b) shl 16) or (uint32(c) shl 8) or uint32(d))
-
-## Decompose an IPv4 address into 4 octets (host byte order).
-proc ip4_to_parts(a: IPv4): (uint8, uint8, uint8, uint8) =
-  let b0 = uint8((a.ip shr 24) and 0xFF)
-  let b1 = uint8((a.ip shr 16) and 0xFF)
-  let b2 = uint8((a.ip shr 8) and 0xFF)
-  let b3 = uint8(a.ip and 0xFF)
-  (b0, b1, b2, b3)
-
-## Convert IPv4 binary to text presentation.
-proc ip4_ntop(a: IPv4): string =
-  result = &".".([uint8((a.ip shr 24) and 0xFF), uint8((a.ip shr 16) and 0xFF), uint8((a.ip shr 8) and 0xFF), uint8(a.ip and 0xFF)])
-
-## Convert text presentation to binary IPv4 address.
-proc ip4_pton(text: string): IPv4 =
-  result = IPv4(ip: 0)
-  result.ip = parseHexAddr(text)
-
-## Create an IPv6 address from 16 bytes (network byte order).
-proc ip6_from_parts(parts: seq[byte]): IPv6 =
-  IPv6(ip: parts)
-
-## Convert IPv6 binary to text presentation (simplified).
-proc ip6_ntop(a: IPv6): string =
-  result = ""
-
-## Convert text presentation to binary IPv6 address.
-proc ip6_pton(text: string): IPv6 =
-  result = IPv6(ip: @[16u8]())
-  ## Simplified: just return empty for now
-
-## Endpoint type
-
-type Endpoint = object
-  address: ref IPv4
-  port: uint16
-
-proc endpoint_from_parts(ip: IPv4, port: uint16): Endpoint =
-  Endpoint(address: newIp(ip), port: port)
-
-proc endpoint_from_parts(ip: IPv6, port: uint16): Endpoint =
-  Endpoint(address: newIp(ip), port: port)
-
-proc newIp(ip: IPv4): ref IPv4 =
-  result = new(ref IPv4)
-  result.ip = ip.ip
-
-## Default endpoint (0.0.0.0:0)
-const defaultEndpoint: Endpoint = Endpoint(address: newIp(ip4_from_parts(0, 0, 0, 0)), port: 0)
-
-## Helper: parse IPv4 from dotted-decimal string
-func parseHexAddr(s: string): uint32 =
-  ## Simple parser for IPv4 addresses in dotted decimal format
-  result = 0
-  parts = s.split(".")
-  if parts.len == 4:
-    for p in parts:
-      result = (result shl 8) or uint32(parseInt(p))
+func ipFromBytes*(data: openArray[byte]): Option[IP] =
+  ## From 4 or 16 network-order bytes; `none` for any other length. Mapped
+  ## addresses come back as plain IPv4, so both spellings compare equal.
+  if data.len == 4 or (data.len == 16 and data[0 ..< 12] == mappedPrefix):
+    var ip = IP(family: IpAddressFamily.IPv4)
+    for i in 0 ..< 4: ip.address_v4[i] = data[data.len - 4 + i]
+    return some(ip)
+  if data.len == 16:
+    var ip = IP(family: IpAddressFamily.IPv6)
+    for i in 0 ..< 16: ip.address_v6[i] = data[i]
+    return some(ip)
