@@ -15,3 +15,7 @@ when defined(linux):
 when defined(freebsd):
   import ./nimxound/backends/oss
   export oss
+
+when defined(linux) and defined(withPulse):
+  import ./nimxound/backends/pulse
+  export pulse

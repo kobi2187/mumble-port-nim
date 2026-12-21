@@ -50,7 +50,7 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [x] `types.nim`, `backend.nim`, `engine.nim`, `flux.nim` (`node.nim` folded into `types.nim`).
 - [x] `dummy.nim` + core tests.
 - [x] `backends/alsa.nim` + tests (null PCM; graceful skip without libasound).
-- [~] `backends/oss.nim` (done, device path unverified); [ ] `pulse.nim`, `sndio.nim`, `pipewire.nim`.
+- [~] `backends/oss.nim` (done, device path unverified); [x] `pulse.nim`; [ ] `sndio.nim`, `pipewire.nim`.
 - [ ] `backends/wasapi.nim` structured (verification OPEN — needs Windows).
 
 ## M7 — Docs / state / handoff kept current

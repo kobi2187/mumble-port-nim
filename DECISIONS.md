@@ -300,3 +300,23 @@ with a small spike/PoC and only closes after tests pass.
   blocking `read`/`write` (now non-blocking + bounded `poll`); arbitrary node paths
   (now `/dev/` whitelist, no `..`); `strrchr(...)+1` null deref in node listing.
 - **Unverified:** no OSS device on the dev machine; device streaming is untested.
+
+## 2026-12-21 — PulseAudio backend
+
+- **Foreign-thread rule (applies to Pipewire/Sndio too):** libpulse invokes callbacks on
+  its own thread; Nim's allocator is uninitialised there and segfaults on first
+  allocation (`rawAlloc`). Every `{.cdecl.}` callback starts with `setupForeignThreadGc()`.
+  Found by gdb backtrace, confirmed by the fix.
+- **Threaded mainloop cannot be restarted** after `stop` (libpulse asserts
+  `state == PASSIVE`). Each `engineStart` builds a new mainloop, `engineStop` frees it, and
+  live fluxes are stopped first (their streams need the mainloop). Engine restart is tested.
+- `engineStart` now waits for READY *and* the first node enumeration, so `engineNodes` is
+  complete on return (upstream raced); bounded 10 s, `ecConnect` on failure (upstream
+  returned OK even on a FAILED context and could wait forever).
+- Upstream defects fixed: 24-bit frame size (3 vs 4 bytes) over-reporting frames; unclamped
+  callback `frames`; sink/source index collision in the node map; callbacks not cleared
+  before `stream_unref`; null-stream deref in pause/nameSet.
+- Header-imported structs/constants (`<pulse/pulseaudio.h>`) so layouts are correct by
+  construction; opt-in `-d:withPulse` because the headers must exist at compile time.
+- Tests touch a real user session: they only ever **play silence**; capture is never opened
+  (it would record the microphone).
