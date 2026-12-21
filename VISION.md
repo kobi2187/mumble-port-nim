@@ -61,3 +61,5 @@ Hand-port upstream's ~35 `Message` wrapper structs + conversion, or expose types
 `.proto` files directly? Resolving signal: a spike encoding/decoding one real `Version`, `Authenticate`
 and `UserState` message with `protobuf_serialization` against upstream test bytes. Until then
 `message.nim` stays DRAFT and framing (`pack.nim`) proceeds independently.
+
+  Signal received 2026-12-21: spike done, see DECISIONS.md. Generated types work but need `-d:ConformanceTest`, a patched .proto and 4 heavy deps. Awaiting human call: (a) adopt protobuf_serialization with patched vendored .proto, (b) own minimal wire codec + hand-written types.

@@ -354,3 +354,19 @@ with a small spike/PoC and only closes after tests pass.
   peer-sized payload); violation is sticky and releases the buffer. Default cap 65535 equals
   upstream `Connection::process`; real servers may exceed it (up to 8 MiB), hence configurable.
 - Bytewise big-endian instead of `reinterpret_cast` of the header struct (aliasing/alignment).
+
+## 2026-12-21 — Spike: protobuf_serialization 0.6.2 against MumbleTCP.proto
+
+Question (VISION open question "message typing"): can generated types replace hand-ported wrappers?
+Result, run in scratchpad (not committed):
+- `import_proto2` exists only under `-d:ConformanceTest` (proto2 support is gated behind a test flag).
+- Parser rejects the real upstream file: hex enum values (`Server = 0x01;`, MumbleTCP.proto:397). Works
+  after rewriting to decimal, i.e. we would have to vendor a patched copy of the .proto.
+- With both workarounds, `Version` encodes byte-identical to the hand-derived reference
+  (`08 85 86 04 12 03 6e 69 6d`) and decodes back. Optional fields are `PBOption` (`init`/`get`/`isSome`).
+- Dependency weight: serialization, stew, faststreams, results.
+Verdict: viable but fragile (test-flag feature + patched .proto + heavy deps). Not adopted yet;
+decision is a public-interface call, so it is held for dialogue with the human.
+Alternative on the table: a small in-repo protobuf wire codec (varint/len-delimited/fixed, ~150 lines,
+reusing the hardened varint code) plus hand-written message types — no deps, full control over
+bounds checks on untrusted input, but we own ~35 message definitions.
