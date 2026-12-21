@@ -42,7 +42,8 @@
 | `backends/oss.nim` | OSS4 via POSIX fd/ioctl (constants from `<sys/soundcard.h>`); opt-in on Linux (`-d:withOss`), auto on FreeBSD | PARTIAL (helpers/failure paths tested; device path UNVERIFIED, no OSS hardware) |
 | `backends/pulse.nim` | PulseAudio via fixed-soname dynlib + header-imported structs; opt-in `-d:withPulse` | BUILT (tested vs real server: playback of silence only; valgrind clean) |
 | `backends/sndio.nim` | Sndio via fixed-soname dynlib + header-imported `sio_par`; opt-in `-d:withSndio`; no node enumeration (as upstream) | PARTIAL (helpers/failure paths tested; device path UNVERIFIED, no sndiod) |
-| `backends/pipewire.nim` | PipeWire dynamic backend | PLANNED |
+| `backends/pipewire.nim` | PipeWire via optional binding + header inlines; opt-in `-d:withPipeWire`; needs headers and `pkg-config` | BUILT (tested on a real server; capture tested on a private server with virtual sinks) |
+| `backends/optlib.nim` | `optionalLib` macro: binds a system library on first use, so a missing one is an error code | BUILT (tested) |
 | `backends/wasapi.nim` | WASAPI (Windows) | PLANNED |
 
 `node.nim` was dropped: `Node`/`Nodes` are value types, upstream's manual free is moot.
@@ -75,6 +76,9 @@
 - Audio backends may need per-backend internal state opaque outside module.
 
 ## 4. Drift log
+
+- 2026-12-21: nimxound backends bind their libraries through `optlib.nim` instead of the `dynlib`
+  pragma; PipeWire backend built.
 
 - 2026-12-21: nimmumble complete for POSIX. `lib`, `monitor`, `tcp` and `udp` dropped (nothing left
   for them to do); `protocodec`, `udpmessage`, `voicecrypt` and `openssl3` added; upstream's threads

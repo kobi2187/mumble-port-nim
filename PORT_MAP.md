@@ -58,7 +58,7 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (helpers + failure paths; skips without OSS4 headers) | PARTIAL (device path unverified) |
 | `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (real server, silence only; skips without one) | DONE |
 | `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (helpers + failure paths; needs `-d:withSndio`) | PARTIAL (device path unverified) |
-| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | PLANNED |
+| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (needs `-d:withPipeWire`; skips without a server) | DONE |
 | `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | PLANNED |
 | (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | DONE |
 | `src/tests/TestEnum/*` | `tests/tenum.nim` | same | DONE |

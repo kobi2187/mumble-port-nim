@@ -8,12 +8,14 @@ other, including TCP fallback, forged senders and random garbage.
 
 Tests: `cd nimmumble && nimble test` (debug, release, danger; test files run in parallel).
 
-## nimxound — core and four backends
+## nimxound — core and five backends
 
-Done: core, Dummy, ALSA, PulseAudio. OSS and Sndio are written, but their device paths have never run
-here (no hardware, no sndiod). Not started: PipeWire, WASAPI.
+Done: core, Dummy, ALSA, PulseAudio, PipeWire. OSS and Sndio are written, but their device paths have never run
+here (no hardware, no sndiod). Not started: WASAPI.
 
-Tests never open a microphone. PulseAudio is only tested with silence.
+Tests never open a microphone. PulseAudio and PipeWire are only tested with silence. The
+opt-in backends are not in `nimble test`; run each as, for example,
+`nim c -d:withPipeWire -r tests/tbackend_pipewire.nim`.
 
 ## Not verified
 

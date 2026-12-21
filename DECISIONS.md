@@ -431,3 +431,17 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
 
 - Nim frees module-level strings before exit handlers run. The certificate test helper deleted its
   temporary directory through such a freed string (found by valgrind); it now keeps its own copy.
+
+## 2026-12-21 — Optional audio libraries and PipeWire
+
+- Nim's `dynlib` pragma loads at program start and quits if the library is absent, so importing nimxound
+  made libasound mandatory and `ecLibrary` could never be returned. `optlib.nim` binds on first use.
+- PipeWire's format builder and object methods are inline C, so the backend compiles against the headers
+  (like Pulse and Sndio) rather than re-implementing SPA in Nim. Rejected: a pure-Nim pod builder and
+  vtable calls, which would duplicate a large ABI.
+- An unknown device name is refused. PipeWire falls back to the default device, and for capture that
+  could be a different microphone from the one the user chose.
+- Only `media.class` "Audio/..." nodes are listed; upstream lists every node, other programs' streams
+  included.
+- Capture was checked on a private PipeWire server with virtual sinks (440 Hz tone played and recorded
+  back without a gap), never on a real microphone. This check is manual, not in the test suite.
