@@ -370,3 +370,10 @@ decision is a public-interface call, so it is held for dialogue with the human.
 Alternative on the table: a small in-repo protobuf wire codec (varint/len-delimited/fixed, ~150 lines,
 reusing the hardened varint code) plus hand-written message types — no deps, full control over
 bounds checks on untrusted input, but we own ~35 message definitions.
+
+## 2026-12-21 — Message typing: option (b) chosen by human
+Own minimal protobuf wire codec (`protowire.nim`: varint ≤10 bytes with overflow check, fixed32/64,
+length-delimited with remaining-bytes check, groups/wire 6-7/field 0 rejected, sticky failure) plus
+hand-written message types in `message.nim`. Rejected: protobuf_serialization (test-flag-gated proto2,
+needs patched .proto, 4 heavy deps). Next: port messages one at a time (Version, Authenticate, Ping,
+UserState...) against byte vectors from MumbleTCP.proto field numbers.

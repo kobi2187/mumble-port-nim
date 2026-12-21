@@ -58,6 +58,7 @@ remaining wire-compatible with Mumble clients and servers.
 
 ## Open question (2026-12-21): message typing for nimmumble
 Hand-port upstream's ~35 `Message` wrapper structs + conversion, or expose types generated from the
+  RESOLVED 2026-12-21: option (b) own wire codec + hand-written types (human choice).
 `.proto` files directly? Resolving signal: a spike encoding/decoding one real `Version`, `Authenticate`
 and `UserState` message with `protobuf_serialization` against upstream test bytes. Until then
 `message.nim` stays DRAFT and framing (`pack.nim`) proceeds independently.
