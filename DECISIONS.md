@@ -405,3 +405,29 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
 - `IP` is the stdlib `IpAddress` (ipxx rejected: stdlib covers it); 4/16-byte forms normalize mapped
   addresses. `Endpoint` converts through `sockaddr_in6`; scope ids unsupported.
 - Legacy ping is parsed bytewise; upstream casts the packet to a struct in host byte order.
+
+## 2026-12-21 — Identity, TLS and transport
+
+- Key, Cert and TLS use OpenSSL 3 through a small own binding (`openssl3.nim`); the stdlib wrapper lacks
+  most of what is needed. TLS works on memory buffers, so it can be tested without sockets.
+- Peer verification is explicit: `vpCa` is the default, `vpPinned` compares SHA-256 fingerprints, and
+  `vpAcceptAny` has to be asked for. Upstream leaves the check to the caller.
+- One event loop (`Peer.poll`) replaces upstream's threads, monitor and locks; only `wakeup` may be
+  called from another thread. `Monitor`, `TCP`, `UDP` and `Lib` have no module of their own.
+- `send` never blocks: unsent bytes are queued and a peer that lets 4 MiB pile up is dropped.
+  Handshake and idle timeouts, a payload cap and a connection cap are on by default.
+- `protobuf_serialization` removed; it was unused after the message typing decision.
+
+## 2026-12-21 — Voice encryption and examples
+
+- `voicecrypt.nim` is library code, although upstream has it only in its example server: every client
+  and server needs it, and nonce handling is easy to get wrong. Replays are refused with a 32-bit window.
+- The protocol's 3-byte tag cannot be strengthened without breaking compatibility: a forged packet
+  passes once in about 16 million tries. Documented in the module.
+- The example server relays voice and text (upstream's only answers pings). It always overwrites the
+  sender a client claims. The example client refuses to continue without a server fingerprint.
+
+## 2026-12-21 — Exit handlers in tests
+
+- Nim frees module-level strings before exit handlers run. The certificate test helper deleted its
+  temporary directory through such a freed string (found by valgrind); it now keeps its own copy.

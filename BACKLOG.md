@@ -25,25 +25,25 @@ verify in debug/release. Only mark a box done after its test command passes.
       PBOption/defaults, unknown fields, oneof investigated; roundtrip via stream setup
       pending — library v0.6.2 confirms annotation pragmas work).
 - [x] `packetdatastream.nim` (rewritten 2026-12-21, tested) — port `mumble::PacketDataStream` class: seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking. Supports both read and write directions.
-- [ ] `message.nim` — hand-written types over `protowire.nim`. Done: Version, Authenticate (2 of 27 TCP types). Next: Ping, then UserState; UDP Audio/Ping after.
+- [x] `message.nim` (all TCP types), `udpmessage.nim`, over `protowire.nim` and `protocodec.nim`.
 - [x] `pack.nim` (framing only; rewritten 2026-12-21) — Pack<NetHeader> template implemented: TCP NetHeader (type uint16 + size uint32) and UDP NetHeader (type uint8), pack function with header+payload layout, basic pack() operator. Protobuf message integration pending.
 
 ## M3 — IP / Endpoint (pure Nim)
-- [ ] Spike: map ipxx semantics to Nim std/net + sockaddr helpers.
-- [ ] `ip.nim` / `endpoint.nim` + tests.
+- [x] Spike: map ipxx semantics to Nim std/net + sockaddr helpers.
+- [x] `ip.nim` / `endpoint.nim` + tests.
 
 ## M4 — Opus + identity (Key/Cert) via mature libraries
-- [ ] Spike: libopus.so.0 dynlib encode/decode roundtrip.
-- [ ] `opus.nim` (safe wrapper over libopus) + tests.
-- [ ] Spike: OpenSSL via Nim stdlib wrapper + minimal ext FFI for cert/key.
-- [ ] `key.nim` / `cert.nim` + tests (PEM/DER/attributes/time/keys).
+- [x] Spike: libopus.so.0 dynlib encode/decode roundtrip.
+- [x] `opus.nim` (safe wrapper over libopus) + tests.
+- [x] Spike: OpenSSL via Nim stdlib wrapper + minimal ext FFI for cert/key.
+- [x] `key.nim` / `cert.nim` + tests (PEM/DER/attributes/time/keys).
 
 ## M5 — Transport (sockets, monitor, TLS, Connection, Peer, lib)
-- [ ] Spike: nonblocking OpenSSL loopback handshake with poll/selectors.
-- [ ] `socket.nim` / `monitor.nim` / `tcp.nim` / `udp.nim` + tests.
-- [ ] `tls.nim` (explicit verification policy, peer chain/fingerprint).
-- [ ] `connection.nim` / `peer.nim` / `lib.nim`.
-- [ ] Loopback integration test (TLS TCP + UDP voice/ping) and examples.
+- [x] Spike: nonblocking OpenSSL loopback handshake with poll/selectors.
+- [x] `socket.nim` (TCP and UDP) + tests; upstream `Monitor` became `std/selectors` in `peer.nim`.
+- [x] `tls.nim` (explicit verification policy, peer chain/fingerprint).
+- [x] `connection.nim` / `peer.nim` (`lib` dropped: nothing to initialize).
+- [x] `voicecrypt.nim`, `examples/{server,client}.nim`, loopback integration test (TLS + UDP voice/ping).
 
 ## M6 — nimxound (core + Dummy + system backends)
 - [x] Spike: ALSA probe — `null` PCM gives a device-free deterministic test target.
@@ -55,3 +55,7 @@ verify in debug/release. Only mark a box done after its test command passes.
 
 ## M7 — Docs / state / handoff kept current
 - [ ] Update ARCHITECTURE/DECISIONS/STATE/HANDOFF after each verified milestone.
+
+## M8 — Beyond the port (OPEN)
+- [ ] Try the example client against a real Mumble server, and a real client against the example server.
+- [ ] Windows sockets.

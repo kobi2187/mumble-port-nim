@@ -6,30 +6,28 @@
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `types.nim` | `Code`, `Version`, byte/string helpers | BUILT once verified |
-| `endian.nim` | network/host byte swaps | BUILT once verified |
-| `base64.nim` | upstream-compatible Base64 encode/decode | BUILT once verified |
-| `hash.nim` | digest wrapper over nimcrypto (SHA2/SHA3/BLAKE2/etc.) | BUILT once verified |
-| `crypt.nim` | cipher wrapper: nimcrypto AES modes/GCM + pure-Nim ChaCha20-Poly1305 | BUILT once verified |
-| `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT once verified |
-| `protowire.nim` | Protobuf wire codec: `ProtoWriter`/`ProtoReader`, bounds-checked, sticky `ok` | BUILT (tested) |
-| `message.nim` | Hand-written TCP message types over `protowire`: `msgType`/`encode`/`decode` per type, `TcpMessageType` ids. Ported: Version, Authenticate | PARTIAL (2 of 27 TCP types, tested against Google protobuf vectors; UDP types not started) |
-| `packetdatastream.nim` | Bounded cursor + Mumble varint codec over `seq[byte]` (`initWriter`/`initReader`, `put`/`get`, sticky `ok`, `undersize`); iterative decode, 64-bit length checks | BUILT (tested: upstream cases + wire vectors + hostile input) |
-| `pack.nim` | Wire framing only: TCP `encodeTcp` + incremental `TcpFramer` (u16 type + u32 len, big-endian, length cap checked at header time), UDP `encodeUdp`/`decodeUdp`. Payload bytes are opaque (no protobuf here) | BUILT (tested) |
-| `protobuf_serialization` | proto2/proto3 behind `proto.nim`; manual msg decls with field-number comments | SPIKED - v0.6.2 spike confirmed; roundtrip + Mumble msg types sub-spikes |
-| `key.nim` | OpenSSL EVP_PKEY wrapper | PLANNED (file does not exist) |
-| `cert.nim` | OpenSSL X509 wrapper | PLANNED (file does not exist) |
-| `opus.nim` | libopus dynamic FFI + upstream wrapper semantics | DRAFT - does not compile (130 errors in `nim check`, 2026-12-21); rewrite needed |
-| `ip.nim` | pure Nim `IP` (IPv4/IPv6 address) | DRAFT - does not compile (35 errors in `nim check`, 2026-12-21); rewrite needed |
-| `endpoint.nim` | pure Nim `Endpoint` (IP + port, sockaddr conversion) | DRAFT - does not compile (185 errors in `nim check`, 2026-12-21); rewrite needed |
-| `lib.nim` | global init/deinit/version refcount | DRAFT - does not compile (7 errors in `nim check`, 2026-12-21); rewrite needed |
-| `socket.nim` | POSIX socket wrapper helpers | DRAFT - does not compile (44 errors in `nim check`, 2026-12-21); rewrite needed |
-| `monitor.nim` | poll/epoll readiness monitor + trigger | DRAFT - does not compile (1 errors in `nim check`, 2026-12-21); rewrite needed |
-| `tcp.nim` | `SocketTCP` | DRAFT - does not compile (39 errors in `nim check`, 2026-12-21); rewrite needed |
-| `udp.nim` | `SocketUDP` | DRAFT - does not compile (47 errors in `nim check`, 2026-12-21); rewrite needed |
-| `tls.nim` | OpenSSL `SocketTLS` + explicit `CertVerifyPolicy` | DRAFT - does not compile (2 errors in `nim check`, 2026-12-21); rewrite needed |
-| `connection.nim` | TLS connection read/write/process + feedback | DRAFT - does not compile (43 errors in `nim check`, 2026-12-21); rewrite needed |
-| `peer.nim` | TCP accept/dispatch threads + UDP loop | DRAFT - does not compile (20 errors in `nim check`, 2026-12-21); rewrite needed |
+| `types.nim` | `Code`, `Version`, byte/string helpers | BUILT |
+| `endian.nim` | network/host byte swaps | BUILT |
+| `base64.nim` | upstream-compatible Base64 encode/decode | BUILT |
+| `hash.nim` | digest wrapper over nimcrypto (SHA2/SHA3/BLAKE2/etc.) | BUILT |
+| `crypt.nim` | cipher wrapper: nimcrypto AES modes/GCM + pure-Nim ChaCha20-Poly1305 | BUILT |
+| `chacha20poly1305.nim` | RFC 8439 AEAD in pure Nim | BUILT |
+| `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT |
+| `packetdatastream.nim` | Bounded cursor + Mumble varint codec over `seq[byte]` | BUILT |
+| `pack.nim` | Wire framing only: TCP `encodeTcp` + incremental `TcpFramer` (length cap checked at header time), UDP `encodeUdp`/`decodeUdp` | BUILT |
+| `protowire.nim` | Protobuf wire codec: `ProtoWriter`/`ProtoReader`, bounds-checked, sticky `ok` | BUILT |
+| `protocodec.nim` | Generic message codec driven by field-number pragmas | BUILT |
+| `message.nim` | All TCP message types, `encode`/`decode`/`toFrame` | BUILT |
+| `udpmessage.nim` | UDP audio and ping messages, legacy 12-byte ping | BUILT |
+| `voicecrypt.nim` | Per-user UDP encryption: nonce tracking, replay window, resync | BUILT (upstream has this only in its example server) |
+| `key.nim`, `cert.nim` | OpenSSL 3 private keys and X.509 certificates | BUILT |
+| `openssl3.nim` | the OpenSSL 3 functions the three TLS/identity modules use | BUILT |
+| `tls.nim` | TLS as a state machine over memory buffers; explicit `VerifyPolicy` (`vpCa` default, `vpPinned`, `vpAcceptAny`) | BUILT |
+| `ip.nim`, `endpoint.nim` | `IP` is the stdlib `IpAddress`; `Endpoint` adds the port and `sockaddr` conversion | BUILT |
+| `socket.nim` | non-blocking TCP and UDP sockets (replaces upstream `Socket`, `TCP`, `UDP`) | BUILT (POSIX only) |
+| `connection.nim` | one TLS connection carrying TCP messages, with limits and timeouts | BUILT (POSIX only) |
+| `peer.nim` | event loop over a listener, connections and a UDP socket (replaces upstream `Monitor` and its threads) | BUILT (POSIX only) |
+| `opus.nim` | libopus wrapper; not in the umbrella, because importing it makes libopus mandatory | BUILT |
 
 ### Package `nimxound` (port of libxound)
 
@@ -60,26 +58,27 @@
 - `tools/mumblecli.nim` imports the umbrella `nimmumble` and `nimxound` modules
   via `tools/config.nims`; new spikes are added to its `spikeNames`/`runSpike`
   dispatch as modules land.
-- `nimmumble` imports only its own modules + stdlib + nimcrypto + `protobuf_serialization`;
-  native deps are isolated to `proto`/`message` (none at link time), `key`, `cert`, `tls`
-  (OpenSSL), `opus` (libopus), `chacha20poly1305` (libsodium), `socket`/`monitor`
-  (POSIX). Hash/AES/GCM/OCB2 are pure Nim (nimcrypto).
+- `nimmumble` imports only its own modules + stdlib + nimcrypto. Native dependencies are
+  isolated to `openssl3` (used by `key`, `cert`, `tls`), `opus` (libopus) and `socket` (POSIX).
 - `nimxound` core has no backend dependency: `backend.nim` holds `BackendImpl`
   vtable and asks backend modules for implementations; missing/unavailable backends
   return nil so `backendExists` is false. `engine`/`flux` operate purely on vtables.
-- Examples and integration tests depend on both packages via `--path`.
+- `examples/{server,client}.nim` use only the public API of `nimmumble`; `tintegration.nim` runs them against each other.
 
 ## 3. Seams under tension
 
 - Buffer/view types: Nim `seq[byte]`/`openArray[byte]` vs upstream `std::span`.
   APIs accept `openArray` where possible; ownership returns `seq[byte]`.
-- Callback/threading model in `Connection`/`Peer`: upstream uses C++ `std::function`
-  + `boost::thread`. Nim port uses closures + `std/threads` or `std/poll` loop;
-  callback signatures may evolve as long as observable behavior (open/close/fail,
-  timeouts, packs, UDP dispatch) matches.
+- Threading: everything in `nimmumble` runs inside `Peer.poll` on the caller's thread. A real
+  client also has audio callbacks on another thread, so it needs a queue plus `Peer.wakeup`.
+- Windows: `socket`, `connection` and `peer` are POSIX only.
 - Audio backends may need per-backend internal state opaque outside module.
 
 ## 4. Drift log
+
+- 2026-12-21: nimmumble complete for POSIX. `lib`, `monitor`, `tcp` and `udp` dropped (nothing left
+  for them to do); `protocodec`, `udpmessage`, `voicecrypt` and `openssl3` added; upstream's threads
+  replaced by one event loop; `protobuf_serialization` no longer a dependency. See DECISIONS.md.
 
 - 2026-12-21: nimxound core/Dummy/ALSA built; `node.nim` folded into `types.nim`; backend
   selection is import-time registration instead of compile-time `HAS_*`. Fabricated
