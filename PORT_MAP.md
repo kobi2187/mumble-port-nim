@@ -23,7 +23,7 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `include/mumble/Key.hpp`, `src/Key.{hpp,cpp}` | `nimmumble/key.nim` | `tests/tkey.nim` | DONE |
 | `include/mumble/Cert.hpp`, `src/Cert.{hpp,cpp}` | `nimmumble/cert.nim` | `tests/tcert.nim` | DONE |
 | `include/mumble/Opus.hpp`, `src/Opus.{hpp,cpp}` | `nimmumble/opus.nim` | `tests/topus.nim` (upstream TestOpus) | DONE |
-| `include/mumble/PacketDataStream.hpp` | `nimmumble/packetdatastream.nim` | `tests/tpacketdatastream.nim` (upstream TestPacketDataStream) | DONE |
+| `include/mumble/PacketDataStream.hpp` | `nimmumble/packetdatastream.nim` | `tests/tpacketdatastream.nim` (upstream TestPacketDataStream + wire vectors + hostile input) | DONE |
 | `src/proto/MumbleTCP.proto`, `src/proto/MumbleUDP.proto`, `include/mumble/Message.hpp` | `nimmumble/proto.nim`, `nimmumble/message.nim` | `tests/tmessage.nim`, `tests/tproto_regressions.nim` | DONE |
 | `include/mumble/Pack.hpp`, `src/Pack.cpp` | `nimmumble/pack.nim` | `tests/tpack.nim`, `tests/tpack_regressions.nim` | DONE |
 | `include/mumble/IP.hpp`, `ipxx/include/ipxx/Address.hpp` | `nimmumble/ip.nim` | `tests/tip.nim` (port of ipxx `tests/Address.cpp`) | DONE |

@@ -329,3 +329,15 @@ with a small spike/PoC and only closes after tests pass.
   device string accepted (now whitelisted to local `snd/N`, `rsnd/N`, `default`; remote
   `snd@host/...` rejected); float reported as generic error (now `ecNegotiate`).
 - Unverified on a device: no `sndiod` on the dev machine.
+
+## 2026-12-21 — PacketDataStream rewrite
+
+- Replaced the draft (456 compile errors, invented `proc \`name*()\`` syntax) with a value-type
+  cursor: `initWriter(capacity)` / `initReader(data)`, typed `put`/`get`, sticky `ok`.
+- Upstream defects fixed (it parses untrusted network data): unbounded recursion on `F8 F8 ...`
+  (stack-overflow DoS; test feeds 1,000,000 `F8` bytes), unspecified C++ evaluation order in
+  `next() << 24 | next() << 16 ...`, length prefix truncated to 32 bits before the bounds check
+  (2^32+3 read as 3), and truncated payloads returned after a failed length check.
+- Kept for wire compatibility: non-canonical/overlong varints and prefixes `F1..F3`, `F5..F7`
+  are accepted exactly as upstream's `switch (tmp & 0xFC)` does.
+- Deliberately a mutable value type (a cursor is inherently stateful); no `ref`, no hidden sharing.

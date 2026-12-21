@@ -42,6 +42,9 @@ Opus thin FFI wrapper); then IP/Endpoint/transport integration.
 - Removed fabricated placeholder stubs `nimmumble/src/backends/*` (invented API,
   did not compile). nimmumble `message`/`pack`/`packetdatastream`/net skeletons
   are committed but verified NON-COMPILING (`nim check`: ip 35, endpoint 185, socket 44,
-  monitor 1, tcp 39, udp 47, connection 43, peer 20, lib 7, pack 11, packetdatastream 456,
-  message 22, opus 130, tls 2 errors). They look machine-generated pseudo-code; rewrite from
+  monitor 1, tcp 39, udp 47, connection 43, peer 20, lib 7, pack 11,   message 22, opus 130, tls 2 errors). They look machine-generated pseudo-code; rewrite from
   upstream, test-first. ARCHITECTURE/BACKLOG statuses corrected.
+
+- 2026-12-21: `packetdatastream.nim` rewritten and tested (replaces the non-compiling draft).
+  nimxound: oss/pulse/sndio done (oss+sndio device paths unverified); pipewire + wasapi deferred
+  (PipeWire dev headers absent here and its SPA pod builder is a large separate port; WASAPI needs Windows).

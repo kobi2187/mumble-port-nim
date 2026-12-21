@@ -1,340 +1,202 @@
-## PacketDataStream class
-## Ported from libmumble `include/mumble/PacketDataStream.hpp`
-## Provides varint/length-delimited encoding/decoding over `seq[byte]` buffer
+## Mumble `PacketDataStream` (port of `include/mumble/PacketDataStream.hpp`):
+## a bounded cursor over a byte buffer with Mumble's variable-length integers.
+##
+## Wire format (unchanged from upstream):
+## - integers: 1..9 byte varint; prefix `0xxxxxxx` 7 bits, `10xxxxxx` 14,
+##   `110xxxxx` 21, `1110xxxx` 28, `F0` + 4 bytes, `F4` + 8 bytes (big-endian),
+##   `F8` + varint = bitwise-not of that varint, `FC|n` = bitwise-not of n
+##   (-1..-4). Signed values travel sign-extended as 64-bit.
+## - bool: varint 0/1. float64: its bit pattern as a varint. float32: 4 raw
+##   little-endian bytes. bytes/string: varint length + payload.
+##
+## Hardening over upstream (this type parses untrusted network input):
+## - `F8` decoding is iterative and refuses a second negation prefix; upstream
+##   recursed once per `F8` byte, so `F8 F8 F8 ...` overflowed the stack;
+## - the byte order of multi-byte varints is explicit; upstream wrote
+##   `next() << 24 | next() << 16 | ...`, whose evaluation order C++ leaves
+##   unspecified;
+## - length prefixes are compared as 64-bit values (upstream truncated to
+##   32 bits first, so length 2^32+3 read as 3) and a bad length yields an
+##   empty result instead of a truncated payload;
+## - after any failure every read returns zero/empty and `ok` stays false.
+##
+## Failure is sticky (`ok`), as upstream's `operator bool`, so a whole
+## message can be read and checked once at the end.
 
 type
-  PacketDataStream = object
-    buf: seq[byte]  ## owned byte buffer
-    seek: int       ## current read/write position (in bytes)
-    overshoot: int  ## bytes written beyond buffer capacity
-    m_ok: bool      ## true when all operations stay within buffer
+  PacketDataStream* = object
+    buf: seq[byte] ## readable/writable extent (`truncate` shrinks it)
+    pos: int
+    failed: bool
+    over: uint32 ## bytes that did not fit while writing
 
-## Constructors and initialization
+proc initWriter*(capacity: int): PacketDataStream =
+  ## Fixed-size write buffer: writes beyond it fail instead of growing.
+  PacketDataStream(buf: newSeq[byte](max(capacity, 0)))
 
-proc `new`*(buf: seq[byte]) = PacketDataStream(
-    buf: buf,
-    seek: 0,
-    overshoot: 0,
-    m_ok: true
-)
+proc initReader*(data: openArray[byte]): PacketDataStream =
+  PacketDataStream(buf: @data)
 
-proc `new`*() = PacketDataStream(
-    buf: newSeq[byte](),
-    seek: 0,
-    overshoot: 0,
-    m_ok: true
-)
+func ok*(s: PacketDataStream): bool = not s.failed
+func remaining*(s: PacketDataStream): int = s.buf.len - s.pos
+func undersize*(s: PacketDataStream): uint32 = s.over
+  ## Bytes that did not fit after the buffer filled up (0 when all fit).
 
-## Status queries
+func written*(s: PacketDataStream): seq[byte] =
+  ## The bytes consumed or produced so far (`data()` upstream).
+  s.buf[0 ..< s.pos]
 
-proc `isOk*()`(self: PacketDataStream): bool =
-    self.m_ok
+proc rewind*(s: var PacketDataStream) = s.pos = 0
 
-## Buffer access
+proc truncate*(s: var PacketDataStream) =
+  ## Make the cursor the new end of the buffer.
+  s.buf.setLen(s.pos)
 
-proc `buf*()`(self: PacketDataStream): seq[byte] =
-    self.buf
+proc skip*(s: var PacketDataStream, n: int) =
+  if n < 0 or n > s.remaining: s.failed = true
+  else: s.pos += n
 
-proc `data*()`(self: PacketDataStream): seq[byte] =
-    ## Return buffer from start to seek position
-    self.buf[0 ..< self.seek]
+# ---- writing ----------------------------------------------------------------
 
-proc `length*()`(self: PacketDataStream): int =
-    self.seek
+proc putByte(s: var PacketDataStream, b: byte) =
+  if s.pos < s.buf.len:
+    s.buf[s.pos] = b
+    inc s.pos
+  else:
+    s.failed = true
+    inc s.over
 
-proc `overshoot*()`(self: PacketDataStream): int =
-    self.overshoot
+proc putBe(s: var PacketDataStream, v: uint64, bytes: int) =
+  for i in countdown(bytes - 1, 0): s.putByte(byte((v shr (8 * i)) and 0xFF))
 
-## Reset and control
+proc put*(s: var PacketDataStream, value: uint64) =
+  ## A 64-bit varint. Signed values are passed sign-extended (see the typed
+  ## overload below).
+  var v = value
+  if (v and 0x8000_0000_0000_0000'u64) != 0 and (not v) < 0x1_0000_0000'u64:
+    v = not v # a small negative number
+    if v <= 3:
+      s.putByte(byte(0xFC'u64 or v))
+      return
+    s.putByte(0xF8)
+  if v < 0x80: s.putByte(byte(v))
+  elif v < 0x4000:
+    s.putByte(byte((v shr 8) or 0x80)); s.putByte(byte(v and 0xFF))
+  elif v < 0x20_0000:
+    s.putByte(byte((v shr 16) or 0xC0)); s.putBe(v, 2)
+  elif v < 0x1000_0000:
+    s.putByte(byte((v shr 24) or 0xE0)); s.putBe(v, 3)
+  elif v < 0x1_0000_0000'u64:
+    s.putByte(0xF0); s.putBe(v, 4)
+  else:
+    s.putByte(0xF4); s.putBe(v, 8)
 
-proc `reset*()`(self: var PacketDataStream) =
-    self.seek = 0
-    self.overshoot = 0
-    self.m_ok = true
+proc put*[T: SomeInteger](s: var PacketDataStream, value: T) =
+  when T is SomeSignedInt: s.put(cast[uint64](int64(value)))
+  else: s.put(uint64(value))
 
-proc `rewind*()`(self: var PacketDataStream) =
-    self.seek = 0
+proc put*(s: var PacketDataStream, value: bool) = s.put(uint64(ord(value)))
 
-proc `truncate*()`(self: var PacketDataStream) =
-    self.buf.setLen(self.seek)
-    self.overshoot = 0
+proc put*(s: var PacketDataStream, value: float64) =
+  s.put(cast[uint64](value))
 
-## Seek operations
+proc put*(s: var PacketDataStream, value: float32) =
+  let bits = cast[uint32](value)
+  for i in 0 ..< 4: s.putByte(byte((bits shr (8 * i)) and 0xFF))
 
-proc `skip*()`(self: var PacketDataStream, n: int) =
-    if self.seek + n > self.buf.len:
-        self.m_ok = false
-        self.overshoot += n - (self.buf.len - self.seek)
-        self.seek = self.buf.len
-    else:
-        self.seek = self.seek + n
+proc putPayload(s: var PacketDataStream, data: openArray[byte]) =
+  if data.len <= s.remaining:
+    for b in data:
+      s.buf[s.pos] = b
+      inc s.pos
+  else:
+    # Upstream behaviour: zero what is left, count what did not fit, fail.
+    for i in s.pos ..< s.buf.len: s.buf[i] = 0
+    s.over += uint32(data.len - s.remaining)
+    s.pos = s.buf.len
+    s.failed = true
 
-## Read operations
+proc put*(s: var PacketDataStream, data: openArray[byte]) =
+  ## Length-prefixed bytes.
+  s.put(uint64(data.len))
+  s.putPayload(data)
 
-## Read exactly n bytes at seek position
-proc `read*()`(self: var PacketDataStream, n: int): seq[byte] =
-    if self.seek + n > self.buf.len:
-        self.m_ok = false
-        result = newSeq[byte](n)
-        for i in 0 ..< n:
-            if self.seek + i < self.buf.len:
-                result[i] = self.buf[self.seek + i]
-            else:
-                result[i] = 0u8
-    else:
-        result = self.buf[self.seek ..< self.seek + n]
-    self.seek = self.seek + n
-    result
+proc put*(s: var PacketDataStream, str: string) =
+  s.put(uint64(str.len))
+  s.putPayload(str.toOpenArrayByte(0, str.high))
 
-## Read byte at seek position
-proc `readByte*()`(self: var PacketDataStream): byte =
-    if self.seek >= self.buf.len:
-        self.m_ok = false
-        return 0u8
-    result = self.buf[self.seek]
-    self.seek = self.seek + 1
-    result
+# ---- reading ----------------------------------------------------------------
 
-## Read int8 at seek position
-proc `readInt*()`(self: var PacketDataStream): int =
-    let b = self.readByte()
-    int(b)
+proc nextByte(s: var PacketDataStream): uint64 =
+  if s.pos < s.buf.len:
+    result = uint64(s.buf[s.pos])
+    inc s.pos
+  else:
+    s.failed = true
 
-## Read uint8 at seek position
-proc `readUInt*()`(self: var PacketDataStream): uint =
-    let b = self.readByte()
-    uint(b)
+proc nextBe(s: var PacketDataStream, bytes: int): uint64 =
+  for _ in 0 ..< bytes: result = (result shl 8) or s.nextByte()
 
-## Read int16 at seek position (little-endian)
-proc `readInt16*()`(self: var PacketDataStream): int =
-    let lo = self.readByte()
-    let hi = self.readByte()
-    int(lo) or (int(hi) shl 8)
+proc get*(s: var PacketDataStream): uint64 =
+  ## A varint as its 64-bit value; 0 after any failure.
+  if s.failed: return 0
+  var negate = false
+  var prefix = s.nextByte()
+  # `F8` = negate what follows; a second negation prefix is malformed.
+  if (prefix and 0xFC) == 0xF8:
+    negate = true
+    prefix = s.nextByte()
+    if (prefix and 0xFC) == 0xF8 or (prefix and 0xFC) == 0xFC:
+      s.failed = true
+      return 0
+  var value: uint64
+  if (prefix and 0x80) == 0: value = prefix and 0x7F
+  elif (prefix and 0xC0) == 0x80: value = ((prefix and 0x3F) shl 8) or s.nextByte()
+  elif (prefix and 0xE0) == 0xC0: value = ((prefix and 0x1F) shl 16) or s.nextBe(2)
+  elif (prefix and 0xF0) == 0xE0: value = ((prefix and 0x0F) shl 24) or s.nextBe(3)
+  else: # 0xF0..0xFF
+    case prefix and 0xFC
+    of 0xF0: value = s.nextBe(4)
+    of 0xF4: value = s.nextBe(8)
+    else: # 0xFC: -1..-4 in one byte
+      value = not (prefix and 0x03)
+  if s.failed: return 0
+  if negate: not value else: value
 
-## Read uint16 at seek position (little-endian)
-proc `readUInt16*()`(self: var PacketDataStream): uint =
-    let lo = self.readByte()
-    let hi = self.readByte()
-    uint(lo) or (uint(hi) shl 8)
+proc get*[T: SomeInteger](s: var PacketDataStream, _: typedesc[T]): T =
+  ## Reads a varint and narrows it (wrapping, as upstream's casts do; a plain
+  ## conversion would raise RangeDefect on e.g. 0xFFFF..FE -> int8).
+  let v = s.get()
+  when sizeof(T) == 8: cast[T](v)
+  else: cast[T](v and ((1'u64 shl (8 * sizeof(T))) - 1))
 
-## Read int32 at seek position (little-endian)
-proc `readInt32*()`(self: var PacketDataStream): int =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    int(b0) or (int(b1) shl 8) or (int(b2) shl 16) or (int(b3) shl 24)
+proc get*(s: var PacketDataStream, _: typedesc[bool]): bool = s.get() != 0
 
-## Read uint32 at seek position (little-endian)
-proc `readUInt32*()`(self: var PacketDataStream): uint =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    uint(b0) or (uint(b1) shl 8) or (uint(b2) shl 16) or (uint(b3) shl 24)
+proc get*(s: var PacketDataStream, _: typedesc[float64]): float64 =
+  cast[float64](s.get())
 
-## Read int64 at seek position (little-endian)
-proc `readInt64*()`(self: var PacketDataStream): int64 =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    let b4 = self.readByte()
-    let b5 = self.readByte()
-    let b6 = self.readByte()
-    let b7 = self.readByte()
-    int64(b0) or (int64(b1) shl 8) or (int64(b2) shl 16) or (int64(b3) shl 24) or
-    (int64(b4) shl 32) or (int64(b5) shl 40) or (int64(b6) shl 48) or (int64(b7) shl 56)
+proc get*(s: var PacketDataStream, _: typedesc[float32]): float32 =
+  if s.failed or s.remaining < 4:
+    s.failed = true
+    return 0
+  var bits: uint32
+  for i in 0 ..< 4: bits = bits or (uint32(s.nextByte()) shl (8 * i))
+  cast[float32](bits)
 
-## Read uint64 at seek position (little-endian)
-proc `readUInt64*()`(self: var PacketDataStream): uint64 =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    let b4 = self.readByte()
-    let b5 = self.readByte()
-    let b6 = self.readByte()
-    let b7 = self.readByte()
-    uint64(b0) or (uint64(b1) shl 8) or (uint64(b2) shl 16) or (uint64(b3) shl 24) or
-    (uint64(b4) shl 32) or (uint64(b5) shl 40) or (uint64(b6) shl 48) or (uint64(b7) shl 56)
+proc takePayload(s: var PacketDataStream): seq[byte] =
+  let n = s.get()
+  if s.failed: return @[]
+  if n > uint64(s.remaining):
+    s.failed = true
+    return @[]
+  result = s.buf[s.pos ..< s.pos + int(n)]
+  s.pos += int(n)
 
-## Read float32 at seek position (IEEE 754, little-endian)
-proc `readFloat*()`(self: var PacketDataStream): float =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    ## reinterpret bits as float
-    let uintval = uint(b0) or (uint(b1) shl 8) or (uint(b2) shl 16) or (uint(b3) shl 24)
-    ## Safe float conversion
-    result = cast[float](uintval)
+proc getBytes*(s: var PacketDataStream): seq[byte] =
+  ## Length-prefixed bytes; empty (and `ok` false) if the length is bad.
+  s.takePayload()
 
-## Read double at seek position (IEEE 754, little-endian)
-proc `readDouble*()`(self: var PacketDataStream): float =
-    let b0 = self.readByte()
-    let b1 = self.readByte()
-    let b2 = self.readByte()
-    let b3 = self.readByte()
-    let b4 = self.readByte()
-    let b5 = self.readByte()
-    let b5 = self.readByte()
-    let b6 = self.readByte()
-    let b7 = self.readByte()
-    ## reinterpret bits as double
-    let uintval = uint64(b0) or (uint64(b1) shl 8) or (uint64(b2) shl 16) or (uint64(b3) shl 24) or
-    (uint64(b4) shl 32) or (uint64(b5) shl 40) or (uint64(b6) shl 48) or (uint64(b7) shl 56)
-    result = cast[float](uintval)
-
-## Write operations
-
-## Write exactly n bytes from data at seek position
-proc `write*()`(self: var PacketDataStream, data: seq[byte]) =
-    let writeLen = min(data.len, self.buf.len - self.seek)
-    for i in 0 ..< writeLen:
-        self.buf[self.seek + i] = data[i]
-    self.seek = self.seek + writeLen
-    if writeLen < data.len:
-        self.m_ok = false
-        self.overshoot += data.len - writeLen
-
-## Write a single byte
-proc `writeByte*()`(self: var PacketDataStream, b: byte) =
-    if self.seek >= self.buf.len:
-        self.m_ok = false
-        self.overshoot += 1
-    else:
-        self.buf[self.seek] = b
-        self.seek = self.seek + 1
-
-## Write int8
-proc `writeInt*()`(self: var PacketDataStream, b: int) =
-    self.writeByte(byte(b))
-
-## Write uint8
-proc `writeUInt*()`(self: var PacketDataStream, b: uint) =
-    self.writeByte(uint8(b))
-
-## Write int16 (little-endian)
-proc `writeInt16*()`(self: var PacketDataStream, n: int) =
-    self.writeByte(byte(n and 0xFF))
-    self.writeByte(byte((n shr 8) and 0xFF))
-
-## Write uint16 (little-endian)
-proc `writeUInt16*()`(self: var PacketDataStream, n: uint) =
-    self.writeByte(uint8(n and 0xFF))
-    self.writeByte(uint8((n shr 8) and 0xFF))
-
-## Write int32 (little-endian)
-proc `writeInt32*()`(self: var PacketDataStream, n: int) =
-    self.writeByte(byte(n and 0xFF))
-    self.writeByte(byte((n shr 8) and 0xFF))
-    self.writeByte(byte((n shr 16) and 0xFF))
-    self.writeByte(byte((n shr 24) and 0xFF))
-
-## Write uint32 (little-endian)
-proc `writeUInt32*()`(self: var PacketDataStream, n: uint) =
-    self.writeByte(uint8(n and 0xFF))
-    self.writeByte(uint8((n shr 8) and 0xFF))
-    self.writeByte(uint8((n shr 16) and 0xFF))
-    self.writeByte(uint8((n shr 24) and 0xFF))
-
-## Write int64 (little-endian)
-proc `writeInt64*()`(self: var PacketDataStream, n: int64) =
-    self.writeByte(byte(n and 0xFF))
-    self.writeByte(byte((n shr 8) and 0xFF))
-    self.writeByte(byte((n shr 16) and 0xFF))
-    self.writeByte(byte((n shr 24) and 0xFF))
-    self.writeByte(byte((n shr 32) and 0xFF))
-    self.writeByte(byte((n shr 40) and 0xFF))
-    self.writeByte(byte((n shr 48) and 0xFF))
-    self.writeByte(byte((n shr 56) and 0xFF))
-
-## Write uint64 (little-endian)
-proc `writeUInt64*()`(self: var PacketDataStream, n: uint64) =
-    self.writeByte(uint8(n and 0xFF))
-    self.writeByte(uint8((n shr 8) and 0xFF))
-    self.writeByte(uint8((n shr 16) and 0xFF))
-    self.writeByte(uint8((n shr 24) and 0xFF))
-    self.writeByte(uint8((n shr 32) and 0xFF))
-    self.writeByte(uint8((n shr 40) and 0xFF))
-    self.writeByte(uint8((n shr 48) and 0xFF))
-    self.writeByte(uint8((n shr 56) and 0xFF))
-
-## Write float32 (IEEE 754, little-endian)
-proc `writeFloat*()`(self: var PacketDataStream, f: float) =
-    let uintval = cast[uint](f)
-    self.writeByte(uint8(uintval and 0xFF))
-    self.writeByte(uint8((uintval shr 8) and 0xFF))
-    self.writeByte(uint8((uintval shr 16) and 0xFF))
-    self.writeByte(uint8((uintval shr 24) and 0xFF))
-
-## Write double (IEEE 754, little-endian)
-proc `writeDouble*()`(self: var PacketDataStream, d: float) =
-    let uintval = cast[uint64](d)
-    self.writeByte(uint8(uintval and 0xFF))
-    self.writeByte(uint8((uintval shr 8) and 0xFF))
-    self.writeByte(uint8((uintval shr 16) and 0xFF))
-    self.writeByte(uint8((uintval shr 24) and 0xFF))
-    self.writeByte(uint8((uintval shr 32) and 0xFF))
-    self.writeByte(uint8((uintval shr 40) and 0xFF))
-    self.writeByte(uint8((uintval shr 48) and 0xFF))
-    self.writeByte(uint8((uintval shr 56) and 0xFF))
-
-## Varint encoding/decoding
-
-## Write varint (protocol buffer style, zig-zag for negative values)
-proc `writeVarint*()`(self: var PacketDataStream, n: int) =
-    ## Zig-zag encode: (n shl 1) ^ (n >> 31 for signed, or just handle positive)
-    let unsigned = (n shl 1) abs  ## simplified: just use absolute value for now
-    var v = unsigned
-    while v > 0x7F:
-        self.writeByte((v and 0x7F) or 0x80)  ## set continuation bit
-        v = v shr 7
-    self.writeByte(v and 0x7F)  ## last byte without continuation bit
-
-## Read varint
-proc `readVarint*()`(self: var PacketDataStream): (value: int, newOffset: int) =
-    var result = 0
-    var shift = 0
-    var pos = self.seek
-    while pos < self.buf.len:
-        let byte = self.buf[pos]
-        result = (result shl 7) or (byte and 0x7F)
-        pos = pos + 1
-        if (byte and 0x80) == 0:
-            break
-    self.seek = pos + 1
-    (result, self.seek)
-
-## Read length-delimited field
-proc `readLength*()`(self: var PacketDataStream): (length: int, ok: bool) =
-    let (len, newOff) = self.readVarint()
-    self.seek = newOff
-    (len, true)
-
-## Utility procs
-
-proc `peek*()`(self: PacketDataStream, n: int): seq[byte] =
-    if self.seek + n > self.buf.len:
-        newSeq[byte]()
-    else:
-        self.buf[self.seek ..< self.seek + n]
-
-proc `remaining*()`(self: PacketDataStream): int =
-    self.buf.len - self.seek
-
-## Convenience procs matching libmumble interface
-
-proc `readString*()`(self: var PacketDataStream): string =
-    let lenProc = self.readUInt32()
-    let strData = self.read(lenProc)
-    cast[string](strData)
-
-proc `writeString*()`(self: var PacketDataStream, s: string) =
-    let data = cast[seq[byte]](s)
-    self.writeUInt32(data.len)
-    self.write(data)
-
-## Default constructor
-const `new`* = PacketDataStream.new
+proc getString*(s: var PacketDataStream): string =
+  let b = s.takePayload()
+  result = newString(b.len)
+  for i, c in b: result[i] = char(c)
