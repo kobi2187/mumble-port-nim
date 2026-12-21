@@ -9,8 +9,7 @@ skipDirs      = @["tests"]
 # Dependencies
 requires "nim >= 2.2.6",
          "checksums >= 0.2.1",
-         "nimcrypto >= 0.6.2",
-         "protobuf_serialization >= 0.6.2"
+         "nimcrypto >= 0.6.2"
 
 task test, "Run all tests":
   exec "nim c -r tests/tester.nim"
