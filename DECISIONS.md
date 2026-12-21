@@ -320,3 +320,12 @@ with a small spike/PoC and only closes after tests pass.
   construction; opt-in `-d:withPulse` because the headers must exist at compile time.
 - Tests touch a real user session: they only ever **play silence**; capture is never opened
   (it would record the microphone).
+
+## 2026-12-21 — Sndio backend
+
+- Same shape as OSS: header-imported `sio_par`, fixed-soname dynlib, opt-in `-d:withSndio`.
+- Upstream defects fixed: unchecked `getpar` (and unset `le`/`msb`, so endianness/24-bit
+  alignment were whatever the server chose); `poll(-1)` uninterruptible by `stop`; any
+  device string accepted (now whitelisted to local `snd/N`, `rsnd/N`, `default`; remote
+  `snd@host/...` rejected); float reported as generic error (now `ecNegotiate`).
+- Unverified on a device: no `sndiod` on the dev machine.

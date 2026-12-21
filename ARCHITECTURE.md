@@ -42,7 +42,7 @@
 | `backends/alsa.nim` | ALSA via fixed-soname dynlib, threaded audio loop | BUILT (tested on `null` PCM, valgrind clean) |
 | `backends/oss.nim` | OSS4 via POSIX fd/ioctl (constants from `<sys/soundcard.h>`); opt-in on Linux (`-d:withOss`), auto on FreeBSD | PARTIAL (helpers/failure paths tested; device path UNVERIFIED, no OSS hardware) |
 | `backends/pulse.nim` | PulseAudio via fixed-soname dynlib + header-imported structs; opt-in `-d:withPulse` | BUILT (tested vs real server: playback of silence only; valgrind clean) |
-| `backends/sndio.nim` | Sndio dynamic backend | PLANNED |
+| `backends/sndio.nim` | Sndio via fixed-soname dynlib + header-imported `sio_par`; opt-in `-d:withSndio`; no node enumeration (as upstream) | PARTIAL (helpers/failure paths tested; device path UNVERIFIED, no sndiod) |
 | `backends/pipewire.nim` | PipeWire dynamic backend | PLANNED |
 | `backends/wasapi.nim` | WASAPI (Windows) | PLANNED |
 

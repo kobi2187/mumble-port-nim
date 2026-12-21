@@ -19,3 +19,7 @@ when defined(freebsd):
 when defined(linux) and defined(withPulse):
   import ./nimxound/backends/pulse
   export pulse
+
+when defined(withSndio):
+  import ./nimxound/backends/sndio
+  export sndio
