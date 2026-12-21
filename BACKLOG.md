@@ -51,7 +51,7 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [x] `dummy.nim` + core tests.
 - [x] `backends/alsa.nim` + tests (null PCM; graceful skip without libasound).
 - [~] `backends/oss.nim` (done, device path unverified); [x] `pulse.nim`; [~] `sndio.nim` (device path unverified); [x] `pipewire.nim`.
-- [ ] `backends/wasapi.nim` structured (verification OPEN — needs Windows).
+- [~] `backends/wasapi.nim` (done; tested with Wine, not on Windows).
 
 ## M7 — Docs / state / handoff kept current
 - [ ] Update ARCHITECTURE/DECISIONS/STATE/HANDOFF after each verified milestone.
@@ -59,3 +59,4 @@ verify in debug/release. Only mark a box done after its test command passes.
 ## M8 — Beyond the port (OPEN)
 - [ ] Try the example client against a real Mumble server, and a real client against the example server.
 - [ ] Windows sockets.
+- [ ] Run the WASAPI tests on real Windows.

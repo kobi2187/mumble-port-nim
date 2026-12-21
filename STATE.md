@@ -8,10 +8,10 @@ other, including TCP fallback, forged senders and random garbage.
 
 Tests: `cd nimmumble && nimble test` (debug, release, danger; test files run in parallel).
 
-## nimxound — core and five backends
+## nimxound — all upstream backends
 
-Done: core, Dummy, ALSA, PulseAudio, PipeWire. OSS and Sndio are written, but their device paths have never run
-here (no hardware, no sndiod). Not started: WASAPI.
+Done: core, Dummy, ALSA, PulseAudio, PipeWire, WASAPI. OSS and Sndio are written, but their device paths have never run
+here (no hardware, no sndiod).
 
 Tests never open a microphone. PulseAudio and PipeWire are only tested with silence. The
 opt-in backends are not in `nimble test`; run each as, for example,
@@ -22,4 +22,6 @@ opt-in backends are not in `nimble test`; run each as, for example,
 - Interoperability with a real Mumble client or server. Checked instead: Google protobuf byte vectors,
   and a Python `ssl` + protobuf client.
 - Refusal of TLS 1.1 by our own setting: this system's OpenSSL already refuses it.
-- Windows and macOS: never built.
+- WASAPI on real Windows, including its low-latency mode, which Wine lacks. All nimxound tests pass
+  with Wine.
+- nimmumble on Windows (sockets are POSIX only) and anything on macOS.

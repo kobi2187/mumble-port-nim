@@ -1,6 +1,6 @@
 ## WASAPI tests. They only ever PLAY SILENCE and never open a capture stream
-## (that would record the microphone). From Linux:
-##   nim c -d:mingw tests/tbackend_wasapi.nim && wine tests/tbackend_wasapi.exe
+## (that would record the microphone). It also runs with
+## Wine; DECISIONS.md has the command to build it from Linux.
 when not defined(windows):
   echo "SKIP: Windows only"
 else:

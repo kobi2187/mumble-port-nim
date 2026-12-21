@@ -44,7 +44,7 @@
 | `backends/sndio.nim` | Sndio via fixed-soname dynlib + header-imported `sio_par`; opt-in `-d:withSndio`; no node enumeration (as upstream) | PARTIAL (helpers/failure paths tested; device path UNVERIFIED, no sndiod) |
 | `backends/pipewire.nim` | PipeWire via optional binding + header inlines; opt-in `-d:withPipeWire`; needs headers and `pkg-config` | BUILT (tested on a real server; capture tested on a private server with virtual sinks) |
 | `backends/optlib.nim` | `optionalLib` macro: binds a system library on first use, so a missing one is an error code | BUILT (tested) |
-| `backends/wasapi.nim` | WASAPI (Windows) | PLANNED |
+| `backends/wasapi.nim` | WASAPI through the C interface of the COM headers; imported on Windows | BUILT (tested with Wine only) |
 
 `node.nim` was dropped: `Node`/`Nodes` are value types, upstream's manual free is moot.
 
@@ -78,7 +78,7 @@
 ## 4. Drift log
 
 - 2026-12-21: nimxound backends bind their libraries through `optlib.nim` instead of the `dynlib`
-  pragma; PipeWire backend built.
+  pragma; PipeWire and WASAPI backends built.
 
 - 2026-12-21: nimmumble complete for POSIX. `lib`, `monitor`, `tcp` and `udp` dropped (nothing left
   for them to do); `protocodec`, `udpmessage`, `voicecrypt` and `openssl3` added; upstream's threads

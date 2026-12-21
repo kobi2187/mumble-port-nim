@@ -59,7 +59,7 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (real server, silence only; skips without one) | DONE |
 | `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (helpers + failure paths; needs `-d:withSndio`) | PARTIAL (device path unverified) |
 | `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (needs `-d:withPipeWire`; skips without a server) | DONE |
-| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | PLANNED |
+| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | `tests/tbackend_wasapi.nim` (Windows or Wine) | DONE (never run on Windows) |
 | (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | DONE |
 | `src/tests/TestEnum/*` | `tests/tenum.nim` | same | DONE |
 | `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend only: never opens a real microphone) | DONE |

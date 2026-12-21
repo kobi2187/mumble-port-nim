@@ -1,6 +1,7 @@
 # HANDOFF
 
-nimmumble is complete for POSIX, with a working example server and client (`examples/`). nimxound has
-every upstream backend except WASAPI, which needs Windows to run. The most useful next check is the
-example client against a real Mumble server. Read STATE.md for what is unverified and DECISIONS.md for
-why things are as they are.
+The port is feature complete: nimmumble for POSIX, with a working example server and client
+(`examples/`), and nimxound with every upstream backend. What remains is checking against the real
+world: a real Mumble server or client, real Windows for WASAPI, and OSS and sndio devices. After that,
+Windows sockets for nimmumble. Read STATE.md for what is unverified and DECISIONS.md for why things are
+as they are.

@@ -445,3 +445,14 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
   included.
 - Capture was checked on a private PipeWire server with virtual sinks (440 Hz tone played and recorded
   back without a gap), never on a real microphone. This check is manual, not in the test suite.
+
+## 2026-12-21 — WASAPI
+
+- Built with mingw and run with Wine. From Linux: `nim c --os:windows -d:mingw
+  --gcc.exe:x86_64-w64-mingw32-gcc --gcc.linkerexe:x86_64-w64-mingw32-gcc tests/tbackend_wasapi.nim`.
+- Falls back from the low-latency `IAudioClient3` call to plain `Initialize`; Wine has only the latter.
+- Formats that Windows would misread (24-bit, unsigned 16/32-bit) are answered with `ecNegotiate` and a
+  usable proposal instead of being converted.
+- version.dll is not used and avrt.dll is loaded only from the system directory: both are common names
+  for planted DLLs.
+- Capture was checked like PipeWire's, with a tone through virtual devices. Manual, not in the suite.
