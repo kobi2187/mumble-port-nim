@@ -5,7 +5,13 @@ export strutils
 
 let dir* = createTempDir("nimmumble", "certs")
 
-proc cleanup() {.noconv.} = removeDir(dir)
+# Nim frees `dir` before exit handlers run, and deleting a directory through a
+# dangling string could hit any path: keep a copy that is never freed.
+let dirForCleanup = cast[cstring](allocShared0(dir.len + 1))
+copyMem(dirForCleanup, cstring(dir), dir.len)
+
+proc cleanup() {.noconv.} = removeDir($dirForCleanup)
+
 addExitProc(cleanup)
 
 proc sh*(cmd: string): string =
