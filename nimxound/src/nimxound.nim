@@ -4,3 +4,10 @@
 ## module re-exports the public surface as modules are implemented.
 
 const nimxoundVersion* = "0.1.0"
+
+import ./nimxound/[types, backend, engine, flux, dummy]
+export types, backend, engine, flux, dummy
+
+when defined(linux):
+  import ./nimxound/backends/alsa
+  export alsa
