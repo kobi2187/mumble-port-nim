@@ -12,6 +12,10 @@ when defined(linux):
   import ./nimxound/backends/alsa
   export alsa
 
+when defined(windows):
+  import ./nimxound/backends/wasapi
+  export wasapi
+
 when defined(freebsd):
   import ./nimxound/backends/oss
   export oss
