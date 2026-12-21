@@ -22,6 +22,6 @@ opt-in backends are not in `nimble test`; run each as, for example,
 - Interoperability with a real Mumble client or server. Checked instead: Google protobuf byte vectors,
   and a Python `ssl` + protobuf client.
 - Refusal of TLS 1.1 by our own setting: this system's OpenSSL already refuses it.
-- WASAPI on real Windows, including its low-latency mode, which Wine lacks. All nimxound tests pass
-  with Wine.
+- WASAPI on real Windows, including its low-latency mode, which Wine lacks. The
+  platform-independent nimxound tests and the WASAPI test pass with Wine.
 - nimmumble on Windows (sockets are POSIX only) and anything on macOS.
