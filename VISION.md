@@ -55,3 +55,9 @@ remaining wire-compatible with Mumble clients and servers.
 - **Exact public API shape**: draft APIs are defined in ARCHITECTURE.md and module
   code; rename/reshape freely if downstream ergonomics demand it (local, reversible
   until examples/external users depend on it).
+
+## Open question (2026-12-21): message typing for nimmumble
+Hand-port upstream's ~35 `Message` wrapper structs + conversion, or expose types generated from the
+`.proto` files directly? Resolving signal: a spike encoding/decoding one real `Version`, `Authenticate`
+and `UserState` message with `protobuf_serialization` against upstream test bytes. Until then
+`message.nim` stays DRAFT and framing (`pack.nim`) proceeds independently.

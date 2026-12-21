@@ -341,3 +341,16 @@ with a small spike/PoC and only closes after tests pass.
 - Kept for wire compatibility: non-canonical/overlong varints and prefixes `F1..F3`, `F5..F7`
   are accepted exactly as upstream's `switch (tmp & 0xFC)` does.
 - Deliberately a mutable value type (a cursor is inherently stateful); no `ref`, no hidden sharing.
+
+## 2026-12-21 — Pack split: framing vs payload
+
+- `pack.nim` is now framing only (opaque payload bytes). Upstream's `Pack` also fused
+  protobuf conversion for ~35 message types (1220 lines in Pack.cpp); that belongs to
+  `message.nim` and is **not decided yet**: either (a) hand-port upstream's wrapper structs, or
+  (b) use types generated from `MumbleTCP.proto`/`MumbleUDP.proto` via `protobuf_serialization`
+  and expose them directly. This changes nimmumble's public interface, so it needs a decision
+  with the human before work starts (open question recorded in VISION.md).
+- `TcpFramer`: length is validated when the 6 header bytes arrive (never wait for or allocate a
+  peer-sized payload); violation is sticky and releases the buffer. Default cap 65535 equals
+  upstream `Connection::process`; real servers may exceed it (up to 8 MiB), hence configurable.
+- Bytewise big-endian instead of `reinterpret_cast` of the header struct (aliasing/alignment).

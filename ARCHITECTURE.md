@@ -14,7 +14,7 @@
 | `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT once verified |
 | `message.nim` | MumbleTCP proto2 + MumbleUDP proto3 message types (35+ types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2`/`proto3` pragmas) | DRAFT - does not compile (22 errors in `nim check`, 2026-12-21); rewrite needed |
 | `packetdatastream.nim` | Bounded cursor + Mumble varint codec over `seq[byte]` (`initWriter`/`initReader`, `put`/`get`, sticky `ok`, `undersize`); iterative decode, 64-bit length checks | BUILT (tested: upstream cases + wire vectors + hostile input) |
-| `pack.nim` | Pack<NetHeader> template (TCP NetHeader type+size uint32, UDP NetHeader type uint8), Pack constructor, operator(), buf()/data() accessors | DRAFT - does not compile (11 errors in `nim check`, 2026-12-21); rewrite needed |
+| `pack.nim` | Wire framing only: TCP `encodeTcp` + incremental `TcpFramer` (u16 type + u32 len, big-endian, length cap checked at header time), UDP `encodeUdp`/`decodeUdp`. Payload bytes are opaque (no protobuf here) | BUILT (tested) |
 | `protobuf_serialization` | proto2/proto3 behind `proto.nim`; manual msg decls with field-number comments | SPIKED - v0.6.2 spike confirmed; roundtrip + Mumble msg types sub-spikes |
 | `key.nim` | OpenSSL EVP_PKEY wrapper | PLANNED (file does not exist) |
 | `cert.nim` | OpenSSL X509 wrapper | PLANNED (file does not exist) |
