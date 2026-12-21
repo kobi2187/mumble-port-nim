@@ -18,3 +18,14 @@ nimcache/
 # Compiled CLI and module smoke binaries
 /tools/mumblecli
 /nimmumble/src/nimmumble/crypt
+
+# nimxound compiled test binaries
+/nimxound/tests/t*
+!/nimxound/tests/t*.nim
+
+# stray build artifacts
+*.out
+/pack_binary
+/nimmumble/src/nimmumble/pack
+/nimmumble/spikes/minimal_pragma2
+/nimmumble/spikes/test_import

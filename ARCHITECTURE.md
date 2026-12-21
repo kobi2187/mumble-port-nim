@@ -12,40 +12,41 @@
 | `hash.nim` | digest wrapper over nimcrypto (SHA2/SHA3/BLAKE2/etc.) | BUILT once verified |
 | `crypt.nim` | cipher wrapper: nimcrypto AES modes/GCM + pure-Nim ChaCha20-Poly1305 | BUILT once verified |
 | `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT once verified |
-| `message.nim` | MumbleTCP proto2 + MumbleUDP proto3 message types (35+ types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2`/`proto3` pragmas) | IN PROGRESS - Version type ported, roundtrip testing pending |
-| `packetdatastream.nim` | PacketDataStream class (seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking) | IN PROGRESS - core logic concepts demonstrated in spike, full integration pending |
-| `pack.nim` | Pack<NetHeader> template (TCP NetHeader type+size uint32, UDP NetHeader type uint8), Pack constructor, operator(), buf()/data() accessors | IN PROGRESS - simple pack function implemented, protobuf integration pending |
+| `message.nim` | MumbleTCP proto2 + MumbleUDP proto3 message types (35+ types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2`/`proto3` pragmas) | DRAFT - does not compile (22 errors in `nim check`, 2026-12-21); rewrite needed |
+| `packetdatastream.nim` | PacketDataStream class (seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking) | DRAFT - does not compile (456 errors in `nim check`, 2026-12-21); rewrite needed |
+| `pack.nim` | Pack<NetHeader> template (TCP NetHeader type+size uint32, UDP NetHeader type uint8), Pack constructor, operator(), buf()/data() accessors | DRAFT - does not compile (11 errors in `nim check`, 2026-12-21); rewrite needed |
 | `protobuf_serialization` | proto2/proto3 behind `proto.nim`; manual msg decls with field-number comments | SPIKED - v0.6.2 spike confirmed; roundtrip + Mumble msg types sub-spikes |
-| `key.nim` | OpenSSL EVP_PKEY wrapper | BUILT once verified |
-| `cert.nim` | OpenSSL X509 wrapper | BUILT once verified |
-| `opus.nim` | libopus dynamic FFI + upstream wrapper semantics | BUILT once verified |
-| `ip.nim` | pure Nim `IP` (IPv4/IPv6 address) | BUILT once verified |
-| `endpoint.nim` | pure Nim `Endpoint` (IP + port, sockaddr conversion) | BUILT once verified |
-| `lib.nim` | global init/deinit/version refcount | PLANNED |
-| `socket.nim` | POSIX socket wrapper helpers | PLANNED |
-| `monitor.nim` | poll/epoll readiness monitor + trigger | PLANNED |
-| `tcp.nim` | `SocketTCP` | PLANNED |
-| `udp.nim` | `SocketUDP` | PLANNED |
-| `tls.nim` | OpenSSL `SocketTLS` + explicit `CertVerifyPolicy` | PLANNED |
-| `connection.nim` | TLS connection read/write/process + feedback | PLANNED |
-| `peer.nim` | TCP accept/dispatch threads + UDP loop | PLANNED |
+| `key.nim` | OpenSSL EVP_PKEY wrapper | PLANNED (file does not exist) |
+| `cert.nim` | OpenSSL X509 wrapper | PLANNED (file does not exist) |
+| `opus.nim` | libopus dynamic FFI + upstream wrapper semantics | DRAFT - does not compile (130 errors in `nim check`, 2026-12-21); rewrite needed |
+| `ip.nim` | pure Nim `IP` (IPv4/IPv6 address) | DRAFT - does not compile (35 errors in `nim check`, 2026-12-21); rewrite needed |
+| `endpoint.nim` | pure Nim `Endpoint` (IP + port, sockaddr conversion) | DRAFT - does not compile (185 errors in `nim check`, 2026-12-21); rewrite needed |
+| `lib.nim` | global init/deinit/version refcount | DRAFT - does not compile (7 errors in `nim check`, 2026-12-21); rewrite needed |
+| `socket.nim` | POSIX socket wrapper helpers | DRAFT - does not compile (44 errors in `nim check`, 2026-12-21); rewrite needed |
+| `monitor.nim` | poll/epoll readiness monitor + trigger | DRAFT - does not compile (1 errors in `nim check`, 2026-12-21); rewrite needed |
+| `tcp.nim` | `SocketTCP` | DRAFT - does not compile (39 errors in `nim check`, 2026-12-21); rewrite needed |
+| `udp.nim` | `SocketUDP` | DRAFT - does not compile (47 errors in `nim check`, 2026-12-21); rewrite needed |
+| `tls.nim` | OpenSSL `SocketTLS` + explicit `CertVerifyPolicy` | DRAFT - does not compile (2 errors in `nim check`, 2026-12-21); rewrite needed |
+| `connection.nim` | TLS connection read/write/process + feedback | DRAFT - does not compile (43 errors in `nim check`, 2026-12-21); rewrite needed |
+| `peer.nim` | TCP accept/dispatch threads + UDP loop | DRAFT - does not compile (20 errors in `nim check`, 2026-12-21); rewrite needed |
 
 ### Package `nimxound` (port of libxound)
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `types.nim` | Backend/ErrorCode/Direction/BitFormat/Channel/Config/Feedback/Node types | PLANNED |
-| `backend.nim` | BE_Impl vtable, dispatch (`backendExists`, init/name/version) | PLANNED |
-| `engine.nim` | Engine wrapper/lifecycle/dispatch | PLANNED |
-| `flux.nim` | Flux wrapper/lifecycle/pause/name | PLANNED |
-| `node.nim` | Node ownership helpers | PLANNED |
-| `dummy.nim` | deterministic pure-Nim test backend (extension) | PLANNED |
-| `backends/alsa.nim` | ALSA engine/flux/init/version | PLANNED |
-| `backends/oss.nim` | OSS engine/flux/init/version | PLANNED |
+| `types.nim` | Backend/ErrorCode/Direction/BitFormat/Channel/Node/FluxConfig/feedback types, `validate`, `frameSize` | BUILT (tested) |
+| `backend.nim` | `BackendImpl` vtable + registry (`registerBackend`, `backendExists`/name/version/init/deinit) | BUILT (tested) |
+| `engine.nim` | `Engine` handle; nil/freed handles fail closed with `ecNull` | BUILT (tested) |
+| `flux.nim` | `Flux` handle; same fail-closed rule | BUILT (tested) |
+| `dummy.nim` | deterministic no-thread test backend, driven by `pump` (extension) | BUILT (tested) |
+| `backends/alsa.nim` | ALSA via fixed-soname dynlib, threaded audio loop | BUILT (tested on `null` PCM, valgrind clean) |
+| `backends/oss.nim` | OSS via POSIX device/ioctl | PLANNED |
 | `backends/pulse.nim` | PulseAudio dynamic backend | PLANNED |
 | `backends/sndio.nim` | Sndio dynamic backend | PLANNED |
 | `backends/pipewire.nim` | PipeWire dynamic backend | PLANNED |
 | `backends/wasapi.nim` | WASAPI (Windows) | PLANNED |
+
+`node.nim` was dropped: `Node`/`Nodes` are value types, upstream's manual free is moot.
 
 ### Tools
 
@@ -78,6 +79,12 @@
 - Audio backends may need per-backend internal state opaque outside module.
 
 ## 4. Drift log
+
+- 2026-12-21: nimxound core/Dummy/ALSA built; `node.nim` folded into `types.nim`; backend
+  selection is import-time registration instead of compile-time `HAS_*`. Fabricated
+  stubs in `nimmumble/src/backends/` removed. nimmumble statuses corrected (key/cert
+  never existed; opus draft broken; 13 committed nimmumble drafts verified non-compiling).
+  See DECISIONS.md.
 
 - 2026-12-19: Initial map created from SURVEY of upstream repos; Dummy backend
   added as port extension (see DECISIONS.md).

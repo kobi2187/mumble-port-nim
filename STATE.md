@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-M1 — nimmumble base utilities (pure Nim + nimcrypto). M0 closed.
+M6 (nimxound core + Dummy + ALSA) done out of order; M1 closed; M2 wire layer NOT started in practice: committed drafts do not compile.
 
 ## Progress
 
@@ -33,3 +33,15 @@ passing debug, release, and danger modes.
 M2 wire layer: protobuf_serialization, messages, Pack, PacketDataStream;
 then `nimxound` audio backends (ALSA/OSS/Pulse/PipeWire dynlib FFI wrappers,
 Opus thin FFI wrapper); then IP/Endpoint/transport integration.
+
+## nimxound (2026-12-21)
+
+- Core `types`/`backend`/`engine`/`flux`, `dummy`, and `backends/alsa` implemented;
+  `nimxound/tests/tester.nim` passes in debug and `-d:danger`; ALSA test clean
+  under valgrind. Remaining backends (oss, pulse, sndio, pipewire, wasapi) PLANNED.
+- Removed fabricated placeholder stubs `nimmumble/src/backends/*` (invented API,
+  did not compile). nimmumble `message`/`pack`/`packetdatastream`/net skeletons
+  are committed but verified NON-COMPILING (`nim check`: ip 35, endpoint 185, socket 44,
+  monitor 1, tcp 39, udp 47, connection 43, peer 20, lib 7, pack 11, packetdatastream 456,
+  message 22, opus 130, tls 2 errors). They look machine-generated pseudo-code; rewrite from
+  upstream, test-first. ARCHITECTURE/BACKLOG statuses corrected.

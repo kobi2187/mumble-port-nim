@@ -24,9 +24,9 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [x] Spike: `protobuf_serialization` proto2/proto3 semantics (annotations supported,
       PBOption/defaults, unknown fields, oneof investigated; roundtrip via stream setup
       pending — library v0.6.2 confirms annotation pragmas work).
-- [x] `packetdatastream.nim` — port `mumble::PacketDataStream` class: seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking. Supports both read and write directions.
-- [x] `message.nim` — port MumbleTCP proto2 Message types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2` pragma. Version type ported and tested; 35+ message types defined with common() method. Roundtrip testing pending.
-- [x] `pack.nim` — Pack<NetHeader> template implemented: TCP NetHeader (type uint16 + size uint32) and UDP NetHeader (type uint8), pack function with header+payload layout, basic pack() operator. Protobuf message integration pending.
+- [ ] (DRAFT does not compile; rewrite, 2026-12-21) `packetdatastream.nim` — port `mumble::PacketDataStream` class: seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking. Supports both read and write directions.
+- [ ] `message.nim` — port MumbleTCP proto2 Message types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2` pragma. Version type ported and tested; 35+ message types defined with common() method. Roundtrip testing pending.
+- [ ] `pack.nim` — Pack<NetHeader> template implemented: TCP NetHeader (type uint16 + size uint32) and UDP NetHeader (type uint8), pack function with header+payload layout, basic pack() operator. Protobuf message integration pending.
 
 ## M3 — IP / Endpoint (pure Nim)
 - [ ] Spike: map ipxx semantics to Nim std/net + sockaddr helpers.
@@ -46,10 +46,10 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [ ] Loopback integration test (TLS TCP + UDP voice/ping) and examples.
 
 ## M6 — nimxound (core + Dummy + system backends)
-- [ ] Spike: compile/link ALSA minimal probe with available headers/lib.
-- [ ] `types.nim`, `backend.nim`, `engine.nim`, `flux.nim`, `node.nim`.
-- [ ] `dummy.nim` + core tests.
-- [ ] `backends/alsa.nim` + tests (graceful skip without device).
+- [x] Spike: ALSA probe — `null` PCM gives a device-free deterministic test target.
+- [x] `types.nim`, `backend.nim`, `engine.nim`, `flux.nim` (`node.nim` folded into `types.nim`).
+- [x] `dummy.nim` + core tests.
+- [x] `backends/alsa.nim` + tests (null PCM; graceful skip without libasound).
 - [ ] `backends/oss.nim`, `pulse.nim`, `sndio.nim`, `pipewire.nim`.
 - [ ] `backends/wasapi.nim` structured (verification OPEN — needs Windows).
 

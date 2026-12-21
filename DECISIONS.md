@@ -263,3 +263,28 @@ with a small spike/PoC and only closes after tests pass.
   `base64`, `hash`, and `spike list|NAME|all` commands; spike checks use explicit
   runtime `require` (not compiled-out `doAssert`) so `-d:danger` builds still
   fail correctly. New milestone spikes register in the same dispatch.
+
+## 2026-12-21 — nimxound core design, ALSA hardening
+
+- **Registry by import** (`registerBackend`) replaces upstream's compile-time
+  `HAS_*` macros; an unimported backend is absent, same observable `backendExists`.
+  Rejected: backend.nim importing every backend (cycle: backends need the vtable type).
+- **Value types over manual ownership:** `Node`/`Nodes` are `Node`/`seq[Node]`; `node.nim` dropped.
+- **Fail closed:** every Engine/Flux entry point returns `ecNull` for nil or freed
+  handles (upstream dereferences unconditionally). `validate(FluxConfig)` rejects
+  rate/channel/width values before any backend sizes a buffer.
+- **ALSA upstream defects fixed:** signed/unsigned compare on `avail_update`
+  (error looked like "plenty of frames"); `m_halt` never reset (no restart);
+  `string_view`s into freed hint strings (use-after-free) and null NAME deref in
+  node listing; callback-controlled `frames` trusted for writes (now clamped).
+- **Security:** fixed soname `libasound.so.2` only; `validNodeId` whitelist before
+  `snd_pcm_open` (alsa-lib parses device names as config syntax); bounded
+  `snd_pcm_wait` timeout so `stop` always joins; `pump` capped at 10 s of audio.
+- **Honesty correction:** PORT_MAP marked all nimxound rows DONE and ARCHITECTURE
+  marked key/cert/opus BUILT before they existed; the `nimmumble/src/backends/*`
+  stubs were fabricated placeholders. All corrected/removed this session.
+
+- **Draft audit (2026-12-21):** `nim check` on every uncommitted-to-tests nimmumble
+  module showed none compile (see STATE.md). Committed as WIP in d1ea426; BACKLOG M2
+  boxes and ARCHITECTURE statuses reverted to reflect that. Policy: a module is BUILT
+  only after its tests pass; drafts stay marked DRAFT.

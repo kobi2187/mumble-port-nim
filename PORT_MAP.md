@@ -50,19 +50,19 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | Upstream file(s) | Nim target | Tests | Status |
 |---|---|---|---|
 | `include/crossaudio/ErrorCode.h`, `Direction.h`, `BitFormat.h`, `Channel.h`, `Node.h` | `nimxound/types.nim` | `tests/ttypes.nim` | DONE |
-| `include/crossaudio/Backend.h`, `src/Backend.{c,h}` | `nimxound/backend.nim` | `tests/tbackend.nim` | DONE |
-| `include/crossaudio/Engine.h`, `src/Engine.{c,h}` | `nimxound/engine.nim` | `tests/tengine.nim` | DONE |
-| `include/crossaudio/Flux.h`, `src/Flux.{c,h}` | `nimxound/flux.nim` | `tests/tflux.nim` | DONE |
-| `src/Node.{c,h}` | `nimxound/node.nim` | `tests/tnode.nim` | DONE |
-| `src/backends/ALSA/{ALSA,Engine,Flux}.*` | `nimxound/backends/alsa.nim` | `tests/tbackend_alsa.nim` (graceful skip) | DONE |
-| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (graceful skip) | DONE |
-| `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (graceful skip) | DONE |
-| `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (graceful skip) | DONE |
-| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | DONE |
-| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | DONE |
+| `include/crossaudio/Backend.h`, `src/Backend.{c,h}` | `nimxound/backend.nim` | `tests/tbackend.nim` (fake second backend) | DONE |
+| `include/crossaudio/Engine.h`, `src/Engine.{c,h}` | `nimxound/engine.nim` | `tests/tdummy.nim`, `tests/tbackend.nim` | DONE |
+| `include/crossaudio/Flux.h`, `src/Flux.{c,h}` | `nimxound/flux.nim` | `tests/tdummy.nim`, `tests/tbackend.nim` | DONE |
+| `src/Node.{c,h}` | `nimxound/node.nim` | N/A | N/A (folded into `types.nim`: `Node` is a value type, no manual free) |
+| `src/backends/ALSA/{ALSA,Engine,Flux}.*` | `nimxound/backends/alsa.nim` | `tests/tbackend_alsa.nim` (null PCM; skips without libasound) | DONE |
+| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (graceful skip) | PLANNED |
+| `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (graceful skip) | PLANNED |
+| `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (graceful skip) | PLANNED |
+| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | PLANNED |
+| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | PLANNED |
 | (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | DONE |
-| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | DONE |
-| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend deterministic, system backends if usable) | DONE |
+| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | PLANNED |
+| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend deterministic, system backends if usable) | PLANNED |
 | `src/tests/{Common.h,Key.h,RingBuffer.h}` | test helpers in `tests/helpers/` | N/A | N/A |
 
 ## 3. Verification protocol per module
