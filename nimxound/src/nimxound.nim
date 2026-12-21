@@ -20,6 +20,10 @@ when defined(linux) and defined(withPulse):
   import ./nimxound/backends/pulse
   export pulse
 
+when defined(linux) and defined(withPipeWire):
+  import ./nimxound/backends/pipewire
+  export pipewire
+
 when defined(withSndio):
   import ./nimxound/backends/sndio
   export sndio
