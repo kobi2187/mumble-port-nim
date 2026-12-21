@@ -20,55 +20,55 @@
 ## rather than upstream's futex-style wait: simpler, and `stop` still joins
 ## promptly.
 
-import std/[atomics, os, algorithm, dynlib]
+import std/[atomics, os, algorithm]
 import std/posix except Node
 
 proc c_free(p: pointer) {.importc: "free", header: "<stdlib.h>".}
 import ../[types, backend]
+import ./optlib
 
 const libAsound = "libasound.so.2"
 
-{.push cdecl, dynlib: libAsound, importc.}
-proc snd_asoundlib_version(): cstring
-proc snd_config_update(): cint
-proc snd_config_update_free_global(): cint
-proc snd_device_name_hint(card: cint, iface: cstring,
-                          hints: ptr pointer): cint
-proc snd_device_name_get_hint(hint: pointer, id: cstring): cstring
-proc snd_device_name_free_hint(hints: pointer): cint
-proc snd_pcm_open(pcm: ptr pointer, name: cstring, stream: cint,
-                  mode: cint): cint
-proc snd_pcm_close(pcm: pointer): cint
-proc snd_pcm_prepare(pcm: pointer): cint
-proc snd_pcm_start(pcm: pointer): cint
-proc snd_pcm_pause(pcm: pointer, enable: cint): cint
-proc snd_pcm_drop(pcm: pointer): cint
-proc snd_pcm_drain(pcm: pointer): cint
-proc snd_pcm_wait(pcm: pointer, timeout: cint): cint
-proc snd_pcm_avail_update(pcm: pointer): clong
-proc snd_pcm_readi(pcm: pointer, buf: pointer, size: culong): clong
-proc snd_pcm_writei(pcm: pointer, buf: pointer, size: culong): clong
-proc snd_pcm_recover(pcm: pointer, err: cint, silent: cint): cint
-proc snd_pcm_hw_params_malloc(p: ptr pointer): cint
-proc snd_pcm_hw_params_free(p: pointer)
-proc snd_pcm_hw_params_any(pcm, p: pointer): cint
-proc snd_pcm_hw_params_set_access(pcm, p: pointer, access: cint): cint
-proc snd_pcm_hw_params_set_format(pcm, p: pointer, format: cint): cint
-proc snd_pcm_hw_params_set_rate(pcm, p: pointer, val: cuint, dir: cint): cint
-proc snd_pcm_hw_params_set_channels(pcm, p: pointer, val: cuint): cint
-proc snd_pcm_hw_params_set_period_size_near(pcm, p: pointer, val: ptr culong,
-                                            dir: ptr cint): cint
-proc snd_pcm_hw_params_set_periods_near(pcm, p: pointer, val: ptr cuint,
-                                        dir: ptr cint): cint
-proc snd_pcm_hw_params(pcm, p: pointer): cint
-proc snd_pcm_sw_params_malloc(p: ptr pointer): cint
-proc snd_pcm_sw_params_free(p: pointer)
-proc snd_pcm_sw_params_current(pcm, p: pointer): cint
-proc snd_pcm_sw_params_set_avail_min(pcm, p: pointer, val: culong): cint
-proc snd_pcm_sw_params_set_start_threshold(pcm, p: pointer, val: culong): cint
-proc snd_pcm_sw_params_set_stop_threshold(pcm, p: pointer, val: culong): cint
-proc snd_pcm_sw_params(pcm, p: pointer): cint
-{.pop.}
+optionalLib libAsound:
+  proc snd_asoundlib_version(): cstring
+  proc snd_config_update(): cint
+  proc snd_config_update_free_global(): cint
+  proc snd_device_name_hint(card: cint, iface: cstring,
+                            hints: ptr pointer): cint
+  proc snd_device_name_get_hint(hint: pointer, id: cstring): cstring
+  proc snd_device_name_free_hint(hints: pointer): cint
+  proc snd_pcm_open(pcm: ptr pointer, name: cstring, stream: cint,
+                    mode: cint): cint
+  proc snd_pcm_close(pcm: pointer): cint
+  proc snd_pcm_prepare(pcm: pointer): cint
+  proc snd_pcm_start(pcm: pointer): cint
+  proc snd_pcm_pause(pcm: pointer, enable: cint): cint
+  proc snd_pcm_drop(pcm: pointer): cint
+  proc snd_pcm_drain(pcm: pointer): cint
+  proc snd_pcm_wait(pcm: pointer, timeout: cint): cint
+  proc snd_pcm_avail_update(pcm: pointer): clong
+  proc snd_pcm_readi(pcm: pointer, buf: pointer, size: culong): clong
+  proc snd_pcm_writei(pcm: pointer, buf: pointer, size: culong): clong
+  proc snd_pcm_recover(pcm: pointer, err: cint, silent: cint): cint
+  proc snd_pcm_hw_params_malloc(p: ptr pointer): cint
+  proc snd_pcm_hw_params_free(p: pointer)
+  proc snd_pcm_hw_params_any(pcm, p: pointer): cint
+  proc snd_pcm_hw_params_set_access(pcm, p: pointer, access: cint): cint
+  proc snd_pcm_hw_params_set_format(pcm, p: pointer, format: cint): cint
+  proc snd_pcm_hw_params_set_rate(pcm, p: pointer, val: cuint, dir: cint): cint
+  proc snd_pcm_hw_params_set_channels(pcm, p: pointer, val: cuint): cint
+  proc snd_pcm_hw_params_set_period_size_near(pcm, p: pointer, val: ptr culong,
+                                              dir: ptr cint): cint
+  proc snd_pcm_hw_params_set_periods_near(pcm, p: pointer, val: ptr cuint,
+                                          dir: ptr cint): cint
+  proc snd_pcm_hw_params(pcm, p: pointer): cint
+  proc snd_pcm_sw_params_malloc(p: ptr pointer): cint
+  proc snd_pcm_sw_params_free(p: pointer)
+  proc snd_pcm_sw_params_current(pcm, p: pointer): cint
+  proc snd_pcm_sw_params_set_avail_min(pcm, p: pointer, val: culong): cint
+  proc snd_pcm_sw_params_set_start_threshold(pcm, p: pointer, val: culong): cint
+  proc snd_pcm_sw_params_set_stop_threshold(pcm, p: pointer, val: culong): cint
+  proc snd_pcm_sw_params(pcm, p: pointer): cint
 
 const
   streamPlayback = 0.cint
@@ -100,14 +100,7 @@ type
     thread: Thread[ptr Ctx]
     fb: FluxFeedback ## owner of the closure `ctx.fb` points at
 
-var libChecked, libOk: bool
-
-proc available(): bool =
-  if not libChecked:
-    let h = loadLib(libAsound)
-    libOk = not h.isNil
-    libChecked = true
-  libOk
+proc available(): bool = libStatus() == ecOk
 
 func validNodeId*(id: string): bool =
   ## Conservative whitelist for ALSA device names (`hw:CARD=PCH,DEV=0`,
@@ -303,11 +296,11 @@ proc impl(): BackendImpl =
     version: proc (): string =
       if available(): $snd_asoundlib_version() else: "",
     init: proc (): ErrorCode =
-      if not available(): ecLibrary
+      if not available(): libStatus()
       elif snd_config_update() < 0: ecGeneric
       else: ecOk,
     deinit: proc (): ErrorCode =
-      if not available(): ecLibrary
+      if not available(): libStatus()
       elif snd_config_update_free_global() < 0: ecGeneric
       else: ecOk,
     engineNew: proc (): BeEngine =

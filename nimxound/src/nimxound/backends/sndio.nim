@@ -18,9 +18,10 @@
 ##   `.option`): no `snd@host/...` remote servers, no paths;
 ## - float formats are rejected up front with `ecNegotiate` (upstream: generic).
 
-import std/[atomics, os, dynlib]
+import std/[atomics, os]
 import std/posix except Node
 import ../[types, backend]
+import ./optlib
 
 const
   libSndio = "libsndio.so.7"
@@ -33,21 +34,20 @@ type
   SioPar {.importc: "struct sio_par", header: hdr.} = object
     bits, bps, sig, le, msb, rchan, pchan, rate, bufsz, xrun, round, appbufsz: cuint
 
-{.push cdecl, dynlib: libSndio, importc.}
-proc sio_open(name: cstring, mode: cuint, nbio: cint): pointer
-proc sio_close(h: pointer)
-proc sio_setpar(h: pointer, p: ptr SioPar): cint
-proc sio_getpar(h: pointer, p: ptr SioPar): cint
-proc sio_start(h: pointer): cint
-proc sio_stop(h: pointer): cint
-proc sio_initpar(p: ptr SioPar)
-proc sio_read(h: pointer, buf: pointer, n: csize_t): csize_t
-proc sio_write(h: pointer, buf: pointer, n: csize_t): csize_t
-proc sio_nfds(h: pointer): cint
-proc sio_pollfd(h: pointer, pfd: ptr TPollfd, events: cint): cint
-proc sio_revents(h: pointer, pfd: ptr TPollfd): cint
-proc sio_eof(h: pointer): cint
-{.pop.}
+optionalLib libSndio:
+  proc sio_open(name: cstring, mode: cuint, nbio: cint): pointer
+  proc sio_close(h: pointer)
+  proc sio_setpar(h: pointer, p: ptr SioPar): cint
+  proc sio_getpar(h: pointer, p: ptr SioPar): cint
+  proc sio_start(h: pointer): cint
+  proc sio_stop(h: pointer): cint
+  proc sio_initpar(p: ptr SioPar)
+  proc sio_read(h: pointer, buf: pointer, n: csize_t): csize_t
+  proc sio_write(h: pointer, buf: pointer, n: csize_t): csize_t
+  proc sio_nfds(h: pointer): cint
+  proc sio_pollfd(h: pointer, pfd: ptr TPollfd, events: cint): cint
+  proc sio_revents(h: pointer, pfd: ptr TPollfd): cint
+  proc sio_eof(h: pointer): cint
 
 {.push importc, header: hdr.}
 let SIO_PLAY, SIO_REC: cuint
@@ -72,13 +72,7 @@ type
     thread: Thread[ptr Ctx]
     fb: FluxFeedback
 
-var libChecked, libOk: bool
-
-proc available(): bool =
-  if not libChecked:
-    libOk = not loadLib(libSndio).isNil
-    libChecked = true
-  libOk
+proc available(): bool = libStatus() == ecOk
 
 func validDeviceName*(name: string): bool =
   ## `default`, `snd/N`, `rsnd/N`, each optionally followed by `.option`.
@@ -182,7 +176,7 @@ proc fluxStop(f: SndioFlux): ErrorCode =
 
 proc fluxStart(f: SndioFlux, config: var FluxConfig, fb: FluxFeedback): ErrorCode =
   if not f.ctx.isNil: return ecInit
-  if not available(): return ecLibrary
+  if not available(): return libStatus()
   let v = validate(config)
   if v != ecOk: return v
   if config.bitFormat == bfFloat: return ecNegotiate
@@ -219,7 +213,7 @@ proc impl(): BackendImpl =
   BackendImpl(
     name: proc (): string = "Sndio",
     version: proc (): string = "", # upstream returns NULL: libsndio has no version call
-    init: proc (): ErrorCode = (if available(): ecOk else: ecLibrary),
+    init: proc (): ErrorCode = libStatus(),
     deinit: proc (): ErrorCode = ecOk,
     engineNew: proc (): BeEngine = (if available(): SndioEngine() else: nil),
     engineFree: proc (e: BeEngine): ErrorCode = ecOk,

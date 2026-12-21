@@ -26,8 +26,9 @@
 ## calls libpulse while holding `eng.lock`, so lock order is always
 ## mainloop -> eng.lock.
 
-import std/[atomics, locks, os, tables, algorithm, dynlib]
+import std/[atomics, locks, os, tables, algorithm]
 import ../[types, backend]
+import ./optlib
 
 const
   libPulse = "libpulse.so.0"
@@ -63,50 +64,49 @@ type
   ReqCb = proc (s: pointer, n: csize_t, ud: pointer) {.cdecl.}
   StreamStateCb = proc (s, ud: pointer) {.cdecl.}
 
-{.push cdecl, dynlib: libPulse, importc.}
-proc pa_get_library_version(): cstring
-proc pa_operation_unref(o: pointer)
-proc pa_context_new_with_proplist(api: pointer, name: cstring, p: pointer): pointer
-proc pa_context_unref(c: pointer)
-proc pa_context_connect(c: pointer, server: cstring, flags: cint, api: pointer): cint
-proc pa_context_disconnect(c: pointer)
-proc pa_context_subscribe(c: pointer, mask: cint, cb, ud: pointer): pointer
-proc pa_context_get_state(c: pointer): cint
-proc pa_context_get_server_info(c: pointer, cb: ServerCb, ud: pointer): pointer
-proc pa_context_get_sink_info_by_index(c: pointer, idx: uint32, cb: SinkCb, ud: pointer): pointer
-proc pa_context_get_source_info_by_index(c: pointer, idx: uint32, cb: SourceCb, ud: pointer): pointer
-proc pa_context_get_sink_info_list(c: pointer, cb: SinkCb, ud: pointer): pointer
-proc pa_context_get_source_info_list(c: pointer, cb: SourceCb, ud: pointer): pointer
-proc pa_context_set_name(c: pointer, name: cstring, cb, ud: pointer): pointer
-proc pa_context_set_state_callback(c: pointer, cb: CtxCb, ud: pointer)
-proc pa_context_set_subscribe_callback(c: pointer, cb: SubCb, ud: pointer)
-proc pa_proplist_new(): pointer
-proc pa_proplist_free(p: pointer)
-proc pa_proplist_sets(p: pointer, key, value: cstring): cint
-proc pa_stream_new(c: pointer, name: cstring, ss: ptr PaSampleSpec, map: ptr PaChannelMap): pointer
-proc pa_stream_unref(s: pointer)
-proc pa_stream_connect_playback(s: pointer, dev: cstring, attr: ptr PaBufferAttr, flags: cint, vol, sync: pointer): cint
-proc pa_stream_connect_record(s: pointer, dev: cstring, attr: ptr PaBufferAttr, flags: cint): cint
-proc pa_stream_disconnect(s: pointer): cint
-proc pa_stream_get_state(s: pointer): cint
-proc pa_stream_cork(s: pointer, b: cint, cb, ud: pointer): pointer
-proc pa_stream_peek(s: pointer, data: ptr pointer, n: ptr csize_t): cint
-proc pa_stream_begin_write(s: pointer, data: ptr pointer, n: ptr csize_t): cint
-proc pa_stream_cancel_write(s: pointer): cint
-proc pa_stream_write(s: pointer, data: pointer, n: csize_t, freeCb: pointer, offset: int64, seek: cint): cint
-proc pa_stream_drop(s: pointer): cint
-proc pa_stream_set_name(s: pointer, name: cstring, cb, ud: pointer): pointer
-proc pa_stream_set_read_callback(s: pointer, cb: ReqCb, ud: pointer)
-proc pa_stream_set_write_callback(s: pointer, cb: ReqCb, ud: pointer)
-proc pa_stream_set_state_callback(s: pointer, cb: StreamStateCb, ud: pointer)
-proc pa_threaded_mainloop_new(): pointer
-proc pa_threaded_mainloop_free(m: pointer)
-proc pa_threaded_mainloop_lock(m: pointer)
-proc pa_threaded_mainloop_unlock(m: pointer)
-proc pa_threaded_mainloop_start(m: pointer): cint
-proc pa_threaded_mainloop_stop(m: pointer)
-proc pa_threaded_mainloop_get_api(m: pointer): pointer
-{.pop.}
+optionalLib libPulse:
+  proc pa_get_library_version(): cstring
+  proc pa_operation_unref(o: pointer)
+  proc pa_context_new_with_proplist(api: pointer, name: cstring, p: pointer): pointer
+  proc pa_context_unref(c: pointer)
+  proc pa_context_connect(c: pointer, server: cstring, flags: cint, api: pointer): cint
+  proc pa_context_disconnect(c: pointer)
+  proc pa_context_subscribe(c: pointer, mask: cint, cb, ud: pointer): pointer
+  proc pa_context_get_state(c: pointer): cint
+  proc pa_context_get_server_info(c: pointer, cb: ServerCb, ud: pointer): pointer
+  proc pa_context_get_sink_info_by_index(c: pointer, idx: uint32, cb: SinkCb, ud: pointer): pointer
+  proc pa_context_get_source_info_by_index(c: pointer, idx: uint32, cb: SourceCb, ud: pointer): pointer
+  proc pa_context_get_sink_info_list(c: pointer, cb: SinkCb, ud: pointer): pointer
+  proc pa_context_get_source_info_list(c: pointer, cb: SourceCb, ud: pointer): pointer
+  proc pa_context_set_name(c: pointer, name: cstring, cb, ud: pointer): pointer
+  proc pa_context_set_state_callback(c: pointer, cb: CtxCb, ud: pointer)
+  proc pa_context_set_subscribe_callback(c: pointer, cb: SubCb, ud: pointer)
+  proc pa_proplist_new(): pointer
+  proc pa_proplist_free(p: pointer)
+  proc pa_proplist_sets(p: pointer, key, value: cstring): cint
+  proc pa_stream_new(c: pointer, name: cstring, ss: ptr PaSampleSpec, map: ptr PaChannelMap): pointer
+  proc pa_stream_unref(s: pointer)
+  proc pa_stream_connect_playback(s: pointer, dev: cstring, attr: ptr PaBufferAttr, flags: cint, vol, sync: pointer): cint
+  proc pa_stream_connect_record(s: pointer, dev: cstring, attr: ptr PaBufferAttr, flags: cint): cint
+  proc pa_stream_disconnect(s: pointer): cint
+  proc pa_stream_get_state(s: pointer): cint
+  proc pa_stream_cork(s: pointer, b: cint, cb, ud: pointer): pointer
+  proc pa_stream_peek(s: pointer, data: ptr pointer, n: ptr csize_t): cint
+  proc pa_stream_begin_write(s: pointer, data: ptr pointer, n: ptr csize_t): cint
+  proc pa_stream_cancel_write(s: pointer): cint
+  proc pa_stream_write(s: pointer, data: pointer, n: csize_t, freeCb: pointer, offset: int64, seek: cint): cint
+  proc pa_stream_drop(s: pointer): cint
+  proc pa_stream_set_name(s: pointer, name: cstring, cb, ud: pointer): pointer
+  proc pa_stream_set_read_callback(s: pointer, cb: ReqCb, ud: pointer)
+  proc pa_stream_set_write_callback(s: pointer, cb: ReqCb, ud: pointer)
+  proc pa_stream_set_state_callback(s: pointer, cb: StreamStateCb, ud: pointer)
+  proc pa_threaded_mainloop_new(): pointer
+  proc pa_threaded_mainloop_free(m: pointer)
+  proc pa_threaded_mainloop_lock(m: pointer)
+  proc pa_threaded_mainloop_unlock(m: pointer)
+  proc pa_threaded_mainloop_start(m: pointer): cint
+  proc pa_threaded_mainloop_stop(m: pointer)
+  proc pa_threaded_mainloop_get_api(m: pointer): pointer
 
 {.push importc, header: hdr.}
 let PA_CONTEXT_READY, PA_CONTEXT_FAILED, PA_CONTEXT_TERMINATED: cint
@@ -144,13 +144,7 @@ type
     fb: FluxFeedback
     state: Atomic[int] # 0 connecting, 1 ready, 2 failed
 
-var libChecked, libOk: bool
-
-proc available(): bool =
-  if not libChecked:
-    libOk = not loadLib(libPulse).isNil
-    libChecked = true
-  libOk
+proc available(): bool = libStatus() == ecOk
 
 func sinkKey(i: uint32): uint64 = uint64(i)
 func sourceKey(i: uint32): uint64 = (1'u64 shl 32) or uint64(i)
@@ -278,7 +272,9 @@ proc engineStart(e: PulseEngine, fb: EngineFeedback): ErrorCode =
   discard pa_proplist_sets(props, "media.software", "libcrossaudio")
   e.ctx = pa_context_new_with_proplist(pa_threaded_mainloop_get_api(e.loop), nil, props)
   pa_proplist_free(props)
-  if e.ctx.isNil: return ecGeneric
+  if e.ctx.isNil:
+    engineStop(e)
+    return ecGeneric
   pa_context_set_state_callback(e.ctx, onContextState, cast[pointer](e))
   pa_context_set_subscribe_callback(e.ctx, onSubscribe, cast[pointer](e))
   if pa_context_connect(e.ctx, nil, PA_CONTEXT_NOAUTOSPAWN, nil) < 0:
@@ -490,7 +486,7 @@ proc impl(): BackendImpl =
     name: proc (): string = "PulseAudio",
     version: proc (): string =
       if available(): $pa_get_library_version() else: "",
-    init: proc (): ErrorCode = (if available(): ecOk else: ecLibrary),
+    init: proc (): ErrorCode = libStatus(),
     deinit: proc (): ErrorCode = ecOk, # never dlclose: engines may be alive
     engineNew: proc (): BeEngine =
       if not available(): return nil
