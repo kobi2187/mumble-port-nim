@@ -12,15 +12,15 @@
 | `hash.nim` | digest wrapper over nimcrypto (SHA2/SHA3/BLAKE2/etc.) | BUILT once verified |
 | `crypt.nim` | cipher wrapper: nimcrypto AES modes/GCM + pure-Nim ChaCha20-Poly1305 | BUILT once verified |
 | `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT once verified |
+| `message.nim` | MumbleTCP proto2 + MumbleUDP proto3 message types (35+ types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2`/`proto3` pragmas) | IN PROGRESS - Version type ported, roundtrip testing pending |
+| `packetdatastream.nim` | PacketDataStream class (seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking) | IN PROGRESS - core logic concepts demonstrated in spike, full integration pending |
+| `pack.nim` | Pack<NetHeader> template (TCP NetHeader type+size uint32, UDP NetHeader type uint8), Pack constructor, operator(), buf()/data() accessors | IN PROGRESS - simple pack function implemented, protobuf integration pending |
+| `protobuf_serialization` | proto2/proto3 behind `proto.nim`; manual msg decls with field-number comments | SPIKED - v0.6.2 spike confirmed; roundtrip + Mumble msg types sub-spikes |
 | `key.nim` | OpenSSL EVP_PKEY wrapper | BUILT once verified |
 | `cert.nim` | OpenSSL X509 wrapper | BUILT once verified |
 | `opus.nim` | libopus dynamic FFI + upstream wrapper semantics | BUILT once verified |
 | `ip.nim` | pure Nim `IP` (IPv4/IPv6 address) | BUILT once verified |
 | `endpoint.nim` | pure Nim `Endpoint` (IP + port, sockaddr conversion) | BUILT once verified |
-| `packetdatastream.nim` | Mumble varint stream packer/parser | BUILT once verified |
-| `proto.nim` | thin encode/decode seam over `protobuf_serialization` | BUILT once verified |
-| `message.nim` | manual MumbleTCP proto2 / MumbleUDP proto3 message types | BUILT once verified |
-| `pack.nim` | TCP/UDP headers + protobuf↔message pack/unpack | BUILT once verified |
 | `lib.nim` | global init/deinit/version refcount | PLANNED |
 | `socket.nim` | POSIX socket wrapper helpers | PLANNED |
 | `monitor.nim` | poll/epoll readiness monitor + trigger | PLANNED |

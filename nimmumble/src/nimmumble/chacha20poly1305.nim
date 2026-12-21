@@ -68,36 +68,42 @@ proc validateTagLen(tagLen: int) =
   if tagLen < 1 or tagLen > chachaTagSize:
     raise newException(AeadError, "ChaCha20-Poly1305 tag length must be 1..16")
 
+proc checkRc(rc: cint, msg: string) {.inline.} =
+  if rc != 0:
+    raise newException(AeadError, msg)
+
+proc appendPadded(msg: var seq[byte], data: openArray[byte]) =
+  for b in data:
+    msg.add b
+  let padLen = (16 - (data.len mod 16)) mod 16
+  for i in 0 ..< padLen:
+    msg.add 0'u8
+
+proc appendLe64(msg: var seq[byte], value: uint64) =
+  for i in 0 ..< 8:
+    msg.add byte((value shr (8 * i)) and 0xFF)
+
+proc buildPoly1305Input(aad, ciphertext: openArray[byte]): seq[byte] =
+  ## `AAD || pad16 || ciphertext || pad16 || le64(aadLen) || le64(ctLen)`.
+  result = newSeqOfCap[byte](aad.len + ciphertext.len + 32)
+  appendPadded(result, aad)
+  appendPadded(result, ciphertext)
+  appendLe64(result, uint64(aad.len))
+  appendLe64(result, uint64(ciphertext.len))
+
 proc fullTag(key, nonce, aad, ciphertext: openArray[byte]): array[16, byte] =
   ## Compute the full Poly1305 tag (used to verify truncated tag prefixes).
   var block0: array[64, byte]
   var kdummy, ndummy: byte
-  if crypto_stream_chacha20_ietf(addr block0[0], 64,
-      constPtr(nonce, ndummy), constPtr(key, kdummy)) != 0:
-    raise newException(AeadError, "ChaCha20 stream generation failed")
+  checkRc(crypto_stream_chacha20_ietf(addr block0[0], 64,
+      constPtr(nonce, ndummy), constPtr(key, kdummy)),
+      "ChaCha20 stream generation failed")
 
-  let aadPad = (16 - (aad.len mod 16)) mod 16
-  let ctPad = (16 - (ciphertext.len mod 16)) mod 16
-  var msg = newSeq[byte](aad.len + aadPad + ciphertext.len + ctPad + 16)
-  var pos = 0
-  for b in aad:
-    msg[pos] = b
-    inc pos
-  pos += aadPad
-  for b in ciphertext:
-    msg[pos] = b
-    inc pos
-  pos += ctPad
-  let aadLen = uint64(aad.len)
-  let ctLen = uint64(ciphertext.len)
-  for i in 0 ..< 8:
-    msg[pos + i] = byte((aadLen shr (8 * i)) and 0xFF)
-    msg[pos + 8 + i] = byte((ctLen shr (8 * i)) and 0xFF)
-
+  var msg = buildPoly1305Input(aad, ciphertext)
   var inpDummy: byte
-  if crypto_onetimeauth_poly1305(addr result[0],
-      constPtr(msg, inpDummy), uint64(msg.len), addr block0[0]) != 0:
-    raise newException(AeadError, "Poly1305 authentication failed")
+  checkRc(crypto_onetimeauth_poly1305(addr result[0],
+      constPtr(msg, inpDummy), uint64(msg.len), addr block0[0]),
+      "Poly1305 authentication failed")
   ncutil.burnMem(block0)
   ncutil.burnMem(msg)
 
@@ -117,18 +123,48 @@ proc aeadEncrypt*(
   var mac: array[16, byte]
   var macLen: uint64
   var dummyOut, dummyIn, dummyAad, dummyNonce, dummyKey: byte
-  let rc = crypto_aead_chacha20poly1305_ietf_encrypt_detached(
+  checkRc(crypto_aead_chacha20poly1305_ietf_encrypt_detached(
     mutablePtr(result.ciphertext, dummyOut), addr mac[0], addr macLen,
     constPtr(plaintext, dummyIn), uint64(plaintext.len),
     constPtr(aad, dummyAad), uint64(aad.len),
     nil,
-    constPtr(nonce, dummyNonce), constPtr(key, dummyKey))
-  if rc != 0 or macLen != uint64(chachaTagSize):
+    constPtr(nonce, dummyNonce), constPtr(key, dummyKey)),
+    "ChaCha20-Poly1305 encryption failed")
+  if macLen != uint64(chachaTagSize):
     raise newException(AeadError, "ChaCha20-Poly1305 encryption failed")
 
   result.tag = newSeq[byte](tagLen)
   for i in 0 ..< tagLen:
     result.tag[i] = mac[i]
+
+proc decryptFullTag(
+    key, nonce, ciphertext, tag: openArray[byte],
+    aad: openArray[byte]): seq[byte] =
+  result = newSeq[byte](ciphertext.len)
+  var dummyOut, dummyCt, dummyTag, dummyAad, dummyNonce, dummyKey: byte
+  checkRc(crypto_aead_chacha20poly1305_ietf_decrypt_detached(
+    mutablePtr(result, dummyOut), nil,
+    constPtr(ciphertext, dummyCt), uint64(ciphertext.len),
+    constPtr(tag, dummyTag),
+    constPtr(aad, dummyAad), uint64(aad.len),
+    constPtr(nonce, dummyNonce), constPtr(key, dummyKey)),
+    "ChaCha20-Poly1305 authentication failed")
+
+proc decryptTruncatedTag(
+    key, nonce, ciphertext, tag: openArray[byte],
+    aad: openArray[byte]): seq[byte] =
+  let full = fullTag(key, nonce, aad, ciphertext)
+  if not ncutil.equalMemFull(full.toOpenArray(0, tag.len - 1), tag):
+    raise newException(AeadError, "ChaCha20-Poly1305 authentication failed")
+  if ciphertext.len == 0:
+    return @[]
+
+  result = newSeq[byte](ciphertext.len)
+  var dummyOut, dummyCt, dummyNonce, dummyKey: byte
+  checkRc(crypto_stream_chacha20_ietf_xor_ic(
+    mutablePtr(result, dummyOut), constPtr(ciphertext, dummyCt),
+    uint64(ciphertext.len), constPtr(nonce, dummyNonce), 1'u32,
+    constPtr(key, dummyKey)), "ChaCha20 decryption failed")
 
 proc aeadDecrypt*(
     key, nonce, ciphertext, tag: openArray[byte],
@@ -142,31 +178,6 @@ proc aeadDecrypt*(
   ensureSodium()
 
   if tag.len == chachaTagSize:
-    result = newSeq[byte](ciphertext.len)
-    var dummyOut, dummyCt, dummyTag, dummyAad, dummyNonce, dummyKey: byte
-    let rc = crypto_aead_chacha20poly1305_ietf_decrypt_detached(
-      mutablePtr(result, dummyOut), nil,
-      constPtr(ciphertext, dummyCt), uint64(ciphertext.len),
-      constPtr(tag, dummyTag),
-      constPtr(aad, dummyAad), uint64(aad.len),
-      constPtr(nonce, dummyNonce), constPtr(key, dummyKey))
-    if rc != 0:
-      result.setLen(0)
-      raise newException(AeadError, "ChaCha20-Poly1305 authentication failed")
-    return
-
-  let full = fullTag(key, nonce, aad, ciphertext)
-  if not ncutil.equalMemFull(full.toOpenArray(0, tag.len - 1), tag):
-    raise newException(AeadError, "ChaCha20-Poly1305 authentication failed")
-
-  result = newSeq[byte](ciphertext.len)
-  if ciphertext.len == 0:
-    return
-  var dummyOut, dummyCt, dummyNonce, dummyKey: byte
-  let rc = crypto_stream_chacha20_ietf_xor_ic(
-    mutablePtr(result, dummyOut), constPtr(ciphertext, dummyCt),
-    uint64(ciphertext.len), constPtr(nonce, dummyNonce), 1'u32,
-    constPtr(key, dummyKey))
-  if rc != 0:
-    result.setLen(0)
-    raise newException(AeadError, "ChaCha20 decryption failed")
+    decryptFullTag(key, nonce, ciphertext, tag, aad)
+  else:
+    decryptTruncatedTag(key, nonce, ciphertext, tag, aad)

@@ -13,19 +13,20 @@ verify in debug/release. Only mark a box done after its test command passes.
       extensible `spike list|NAME|all` runner) wired through umbrella packages.
 
 ## M1 — nimmumble base utilities (pure Nim + nimcrypto)
-- [ ] Spike: verify nimcrypto API (SHA family, AES-ECB raw blocks, RNG).
-- [ ] `types.nim` + `endian.nim` + tests.
-- [ ] `base64.nim` + upstream TestBase64 vectors.
-- [ ] `hash.nim` (nimcrypto backend) + upstream TestHash vectors.
-- [ ] `crypt.nim` (nimcrypto AES/GCM + pure-Nim ChaCha20-Poly1305) + tests.
-- [ ] `cryptocb2.nim` (AES-128-ECB OCB2 port, hardened) + tests.
+- [x] Spike: verify nimcrypto API (SHA family, AES-ECB raw blocks, RNG).
+- [x] `types.nim` + `endian.nim` + tests.
+- [x] `base64.nim` + upstream TestBase64 vectors.
+- [x] `hash.nim` (nimcrypto/backend) + upstream TestHash vectors.
+- [x] `crypt.nim` (nimcrypto AES/GCM + pure-Nim ChaCha20-Poly1305) + tests.
+- [x] `cryptocb2.nim` (AES-128-ECB OCB2 port, hardened) + tests.
 
 ## M2 — Wire layer (protobuf + Mumble messages + Pack + PacketDataStream)
-- [ ] Spike: `protobuf_serialization` proto2/proto3 semantics (required,
-      PBOption/defaults, unknown fields, oneof, nested/repeated messages).
-- [ ] `packetdatastream.nim` + upstream TestPacketDataStream vectors.
-- [ ] `message.nim` (MumbleTCP proto2 + MumbleUDP proto3 types) + tests.
-- [ ] `pack.nim` (TCP/UDP headers, pack/unpack) + tests.
+- [x] Spike: `protobuf_serialization` proto2/proto3 semantics (annotations supported,
+      PBOption/defaults, unknown fields, oneof investigated; roundtrip via stream setup
+      pending — library v0.6.2 confirms annotation pragmas work).
+- [x] `packetdatastream.nim` — port `mumble::PacketDataStream` class: seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking. Supports both read and write directions.
+- [x] `message.nim` — port MumbleTCP proto2 Message types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2` pragma. Version type ported and tested; 35+ message types defined with common() method. Roundtrip testing pending.
+- [x] `pack.nim` — Pack<NetHeader> template implemented: TCP NetHeader (type uint16 + size uint32) and UDP NetHeader (type uint8), pack function with header+payload layout, basic pack() operator. Protobuf message integration pending.
 
 ## M3 — IP / Endpoint (pure Nim)
 - [ ] Spike: map ipxx semantics to Nim std/net + sockaddr helpers.

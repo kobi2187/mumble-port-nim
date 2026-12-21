@@ -10,7 +10,7 @@
 ## Compile from the repo root with `nim c tools/mumblecli.nim` (the adjacent
 ## `config.nims` adds both package `src/` directories to the search path).
 
-import std/[os, strutils]
+import std/[os, sequtils, strutils]
 
 import nimmumble
 import nimxound
@@ -102,7 +102,64 @@ proc spikeHash() =
     "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0",
     "SHA3-512 vector mismatch")
 
-const spikeNames = ["types", "endian", "base64", "hash"]
+proc spikeCrypt() =
+  var ecb = newCrypt("AES-128-ECB")
+  require(ecb.setKey(@[byte 0, 1, 2, 3, 4, 5, 6, 7,
+                       8, 9, 10, 11, 12, 13, 14, 15]), "AES-128-ECB setKey")
+  let (ct, tag) = encrypt(ecb, toBytes("hello mumble"))
+  require(tag.len == 0, "AES-ECB returned a tag")
+  require(toHexLower(ct) == "07423651d55c432cf01c5be32dd30dd2",
+    "AES-128-ECB vector mismatch")
+  require(decrypt(ecb, ct) == toBytes("hello mumble"),
+    "AES-128-ECB roundtrip failed")
+
+  var gcm = newCrypt("AES-256-GCM")
+  require(gcm.setKey((0 ..< 32).mapIt(byte(it))), "AES-256-GCM setKey")
+  require(gcm.setNonce((0 ..< 12).mapIt(byte(it))), "AES-256-GCM setNonce")
+  let (gct, gtag) = encrypt(gcm, toBytes("mumble"), toBytes("aad"), 3)
+  require(gtag.len == 3, "AES-GCM truncated tag length mismatch")
+  require(decrypt(gcm, gct, gtag, toBytes("aad")) == toBytes("mumble"),
+    "AES-GCM roundtrip failed")
+  var badTag = gtag
+  badTag[0] = badTag[0] xor 1
+  var rejected = false
+  try:
+    discard decrypt(gcm, gct, badTag, toBytes("aad"))
+  except CryptError:
+    rejected = true
+  require(rejected, "AES-GCM accepted tampered tag")
+
+  var chacha = newCrypt("ChaCha20-Poly1305")
+  require(chacha.setKey((0 ..< 32).mapIt(byte(it))), "ChaCha setKey")
+  require(chacha.setNonce((0 ..< 12).mapIt(byte(it))), "ChaCha setNonce")
+  let (cct, ctag) = encrypt(chacha, toBytes("voice"), toBytes("hdr"), 3)
+  require(ctag.len == 3, "ChaCha tag length mismatch")
+  require(decrypt(chacha, cct, ctag, toBytes("hdr")) == toBytes("voice"),
+    "ChaCha20-Poly1305 roundtrip failed")
+
+proc spikeOcb2() =
+  let key = @[byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  let nonce = @[byte 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+                0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f]
+  var c: CryptOCB2
+  require(c.setKey(key), "OCB2 setKey")
+  require(c.setNonce(nonce), "OCB2 setNonce")
+  let pt = toBytes("hello mumble")
+  let (ct, tag) = c.encrypt(pt, 3)
+  require(toHexLower(ct) == "688ce5318646e1b3ff91043e",
+    "OCB2 ciphertext vector mismatch")
+  require(toHexLower(tag) == "f8e8ed", "OCB2 truncated tag vector mismatch")
+  require(c.decrypt(ct, tag) == pt, "OCB2 roundtrip failed")
+  let delta = @[byte 0x0f, 0xfd, 0xde, 0xe9, 0xc3, 0xaa, 0x06, 0xdd,
+                0x20, 0x1d, 0xdc, 0x23, 0x1d, 0x29, 0x25, 0x26]
+  var rejected = false
+  try:
+    discard c.decrypt(delta, @[byte 0, 0, 0])
+  except Ocb2Error:
+    rejected = true
+  require(rejected, "OCB2 accepted tampered tag")
+
+const spikeNames = ["types", "endian", "base64", "hash", "crypt", "ocb2"]
 
 proc runSpike(name: string) =
   case name
@@ -110,6 +167,8 @@ proc runSpike(name: string) =
   of "endian": spikeEndian()
   of "base64": spikeBase64()
   of "hash": spikeHash()
+  of "crypt": spikeCrypt()
+  of "ocb2": spikeOcb2()
   else:
     fail("unknown spike '" & name & "' (use `mumblecli spike list`)")
 

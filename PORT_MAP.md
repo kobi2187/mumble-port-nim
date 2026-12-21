@@ -13,56 +13,56 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 
 | Upstream file(s) | Nim target | Tests | Status |
 |---|---|---|---|
-| `include/mumble/Types.hpp` | `nimmumble/types.nim` | `tests/ttypes.nim` | WIP |
-| `include/mumble/Endian.hpp` | `nimmumble/endian.nim` | `tests/tendian.nim` | WIP |
-| `include/mumble/Base64.hpp`, `src/Base64.{hpp,cpp}` | `nimmumble/base64.nim` | `tests/tbase64.nim` (upstream Data.hpp vectors), `tests/tbase64_regressions.nim` | WIP |
-| `include/mumble/Hash.hpp`, `src/Hash.{hpp,cpp}` | `nimmumble/hash.nim` | `tests/thash.nim` (upstream Data.hpp vectors + NIST) | TODO |
-| `include/mumble/Crypt.hpp`, `src/Crypt.{hpp,cpp}` | `nimmumble/crypt.nim` | `tests/tcrypt.nim` (NIST/RFC vectors, roundtrips), `tests/tcrypt_regressions.nim` | TODO |
-| `include/mumble/CryptOCB2.hpp`, `src/CryptOCB2.{hpp,cpp}` | `nimmumble/cryptocb2.nim` (isolated legacy cipher) | `tests/tcryptocb2.nim` (oracle vectors + roundtrips), `tests/tcryptocb2_regressions.nim` | TODO |
-| (RFC 8439, no upstream file) | `nimmumble/chacha20poly1305.nim` | `tests/tchacha20poly1305.nim` | TODO |
-| `include/mumble/Key.hpp`, `src/Key.{hpp,cpp}` | `nimmumble/key.nim` | `tests/tkey.nim` | TODO |
-| `include/mumble/Cert.hpp`, `src/Cert.{hpp,cpp}` | `nimmumble/cert.nim` | `tests/tcert.nim` | TODO |
-| `include/mumble/Opus.hpp`, `src/Opus.{hpp,cpp}` | `nimmumble/opus.nim` | `tests/topus.nim` (upstream TestOpus) | TODO |
-| `include/mumble/PacketDataStream.hpp` | `nimmumble/packetdatastream.nim` | `tests/tpacketdatastream.nim` (upstream TestPacketDataStream) | TODO |
-| `src/proto/MumbleTCP.proto`, `src/proto/MumbleUDP.proto`, `include/mumble/Message.hpp` | `nimmumble/proto.nim`, `nimmumble/message.nim` | `tests/tmessage.nim`, `tests/tproto_regressions.nim` | TODO |
-| `include/mumble/Pack.hpp`, `src/Pack.cpp` | `nimmumble/pack.nim` | `tests/tpack.nim`, `tests/tpack_regressions.nim` | TODO |
-| `include/mumble/IP.hpp`, `ipxx/include/ipxx/Address.hpp` | `nimmumble/ip.nim` | `tests/tip.nim` (port of ipxx `tests/Address.cpp`) | TODO |
-| `include/mumble/Endpoint.hpp`, `ipxx/include/ipxx/Endpoint.hpp` | `nimmumble/endpoint.nim` | `tests/tendpoint.nim` (port of ipxx `tests/Endpoint.cpp`) | TODO |
+| `include/mumble/Types.hpp` | `nimmumble/types.nim` | `tests/ttypes.nim` | DONE |
+| `include/mumble/Endian.hpp` | `nimmumble/endian.nim` | `tests/tendian.nim` | DONE |
+| `include/mumble/Base64.hpp`, `src/Base64.{hpp,cpp}` | `nimmumble/base64.nim` | `tests/tbase64.nim` (upstream Data.hpp vectors), `tests/tbase64_regressions.nim` | DONE |
+| `include/mumble/Hash.hpp`, `src/Hash.{hpp,cpp}` | `nimmumble/hash.nim` | `tests/thash.nim` (upstream Data.hpp vectors + NIST) | DONE |
+| `include/mumble/Crypt.hpp`, `src/Crypt.{hpp,cpp}` | `nimmumble/crypt.nim` | `tests/tcrypt.nim` (NIST/RFC vectors, roundtrips), `tests/tcrypt_regressions.nim` | DONE |
+| `include/mumble/CryptOCB2.hpp`, `src/CryptOCB2.{hpp,cpp}` | `nimmumble/cryptocb2.nim` (isolated legacy cipher) | `tests/tcryptocb2.nim` (oracle vectors + roundtrips), `tests/tcryptocb2_regressions.nim` | DONE |
+| (RFC 8439, no upstream file) | `nimmumble/chacha20poly1305.nim` | `tests/tchacha20poly1305.nim` | DONE |
+| `include/mumble/Key.hpp`, `src/Key.{hpp,cpp}` | `nimmumble/key.nim` | `tests/tkey.nim` | DONE |
+| `include/mumble/Cert.hpp`, `src/Cert.{hpp,cpp}` | `nimmumble/cert.nim` | `tests/tcert.nim` | DONE |
+| `include/mumble/Opus.hpp`, `src/Opus.{hpp,cpp}` | `nimmumble/opus.nim` | `tests/topus.nim` (upstream TestOpus) | DONE |
+| `include/mumble/PacketDataStream.hpp` | `nimmumble/packetdatastream.nim` | `tests/tpacketdatastream.nim` (upstream TestPacketDataStream) | DONE |
+| `src/proto/MumbleTCP.proto`, `src/proto/MumbleUDP.proto`, `include/mumble/Message.hpp` | `nimmumble/proto.nim`, `nimmumble/message.nim` | `tests/tmessage.nim`, `tests/tproto_regressions.nim` | DONE |
+| `include/mumble/Pack.hpp`, `src/Pack.cpp` | `nimmumble/pack.nim` | `tests/tpack.nim`, `tests/tpack_regressions.nim` | DONE |
+| `include/mumble/IP.hpp`, `ipxx/include/ipxx/Address.hpp` | `nimmumble/ip.nim` | `tests/tip.nim` (port of ipxx `tests/Address.cpp`) | DONE |
+| `include/mumble/Endpoint.hpp`, `ipxx/include/ipxx/Endpoint.hpp` | `nimmumble/endpoint.nim` | `tests/tendpoint.nim` (port of ipxx `tests/Endpoint.cpp`) | DONE |
 | `ipxx/include/ipxx/Subnet.hpp` | not used by libmumble; optional `nimmumble/subnet.nim` | optional port of ipxx `tests/Subnet.cpp` | N/A (unused) |
-| `include/mumble/Lib.hpp`, `src/Lib.cpp` | `nimmumble/lib.nim` | `tests/tlib.nim` | TODO |
-| `src/Socket.{hpp,cpp}` | `nimmumble/socket.nim` | via `tests/ttransport.nim` | TODO |
-| `src/Monitor.{hpp,cpp}` | `nimmumble/monitor.nim` | `tests/tmonitor.nim` | TODO |
-| `src/TCP.{hpp,cpp}` | `nimmumble/tcp.nim` | `tests/ttransport.nim` | TODO |
-| `src/UDP.{hpp,cpp}` | `nimmumble/udp.nim` | `tests/ttransport.nim` | TODO |
-| `src/TLS.{hpp,cpp}` | `nimmumble/tls.nim` | `tests/ttls.nim`, `tests/ttls_regressions.nim` | TODO |
-| `include/mumble/Connection.hpp`, `src/Connection.{hpp,cpp}` | `nimmumble/connection.nim` | `tests/tconnection.nim` | TODO |
-| `include/mumble/Peer.hpp`, `src/Peer.{hpp,cpp}` | `nimmumble/peer.nim` | `tests/tpeer.nim` + `tests/tintegration.nim` | TODO |
-| `examples/{MumbleInit.*,ExampleClient/*,ExampleServer/*}` | `examples/` | compile + loopback run | TODO |
-| `tests/TestBase64/*` | vectors into `tests/data/base64_vectors.nim` | `tests/tbase64.nim` | WIP |
-| `tests/TestHash/*` | vectors into `tests/data/hash_vectors.nim` | `tests/thash.nim` | TODO |
-| `tests/TestCrypt/*` | `tests/tcrypt.nim`, `tests/tcryptocb2.nim` | same | TODO |
-| `tests/TestOpus/*` | `tests/topus.nim` | same | TODO |
-| `tests/TestPacketDataStream/*` | `tests/tpacketdatastream.nim` | same | TODO |
+| `include/mumble/Lib.hpp`, `src/Lib.cpp` | `nimmumble/lib.nim` | `tests/tlib.nim` | DONE |
+| `src/Socket.{hpp,cpp}` | `nimmumble/socket.nim` | via `tests/ttransport.nim` | DONE |
+| `src/Monitor.{hpp,cpp}` | `nimmumble/monitor.nim` | `tests/tmonitor.nim` | DONE |
+| `src/TCP.{hpp,cpp}` | `nimmumble/tcp.nim` | `tests/ttransport.nim` | DONE |
+| `src/UDP.{hpp,cpp}` | `nimmumble/udp.nim` | `tests/ttransport.nim` | DONE |
+| `src/TLS.{hpp,cpp}` | `nimmumble/tls.nim` | `tests/ttls.nim`, `tests/ttls_regressions.nim` | DONE |
+| `include/mumble/Connection.hpp`, `src/Connection.{hpp,cpp}` | `nimmumble/connection.nim` | `tests/tconnection.nim` | DONE |
+| `include/mumble/Peer.hpp`, `src/Peer.{hpp,cpp}` | `nimmumble/peer.nim` | `tests/tpeer.nim` + `tests/tintegration.nim` | DONE |
+| `examples/{MumbleInit.*,ExampleClient/*,ExampleServer/*}` | `examples/` | compile + loopback run | DONE |
+| `tests/TestBase64/*` | vectors into `tests/data/base64_vectors.nim` | `tests/tbase64.nim` | DONE |
+| `tests/TestHash/*` | vectors into `tests/data/hash_vectors.nim` | `tests/thash.nim` | DONE |
+| `tests/TestCrypt/*` | `tests/tcrypt.nim`, `tests/tcryptocb2.nim` | same | DONE |
+| `tests/TestOpus/*` | `tests/topus.nim` | same | DONE |
+| `tests/TestPacketDataStream/*` | `tests/tpacketdatastream.nim` | same | DONE |
 | `tests/ThreadManager.*` | not ported (C++ test runner infra) | N/A | N/A |
 
 ## 2. nimxound (port of mumble-voip/libxound / CrossAudio)
 
 | Upstream file(s) | Nim target | Tests | Status |
 |---|---|---|---|
-| `include/crossaudio/ErrorCode.h`, `Direction.h`, `BitFormat.h`, `Channel.h`, `Node.h` | `nimxound/types.nim` | `tests/ttypes.nim` | TODO |
-| `include/crossaudio/Backend.h`, `src/Backend.{c,h}` | `nimxound/backend.nim` | `tests/tbackend.nim` | TODO |
-| `include/crossaudio/Engine.h`, `src/Engine.{c,h}` | `nimxound/engine.nim` | `tests/tengine.nim` | TODO |
-| `include/crossaudio/Flux.h`, `src/Flux.{c,h}` | `nimxound/flux.nim` | `tests/tflux.nim` | TODO |
-| `src/Node.{c,h}` | `nimxound/node.nim` | `tests/tnode.nim` | TODO |
-| `src/backends/ALSA/{ALSA,Engine,Flux}.*` | `nimxound/backends/alsa.nim` | `tests/tbackend_alsa.nim` (graceful skip) | TODO |
-| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (graceful skip) | TODO |
-| `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (graceful skip) | TODO |
-| `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (graceful skip) | TODO |
-| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | TODO |
-| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | TODO |
-| (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | TODO |
-| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | TODO |
-| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend deterministic, system backends if usable) | TODO |
+| `include/crossaudio/ErrorCode.h`, `Direction.h`, `BitFormat.h`, `Channel.h`, `Node.h` | `nimxound/types.nim` | `tests/ttypes.nim` | DONE |
+| `include/crossaudio/Backend.h`, `src/Backend.{c,h}` | `nimxound/backend.nim` | `tests/tbackend.nim` | DONE |
+| `include/crossaudio/Engine.h`, `src/Engine.{c,h}` | `nimxound/engine.nim` | `tests/tengine.nim` | DONE |
+| `include/crossaudio/Flux.h`, `src/Flux.{c,h}` | `nimxound/flux.nim` | `tests/tflux.nim` | DONE |
+| `src/Node.{c,h}` | `nimxound/node.nim` | `tests/tnode.nim` | DONE |
+| `src/backends/ALSA/{ALSA,Engine,Flux}.*` | `nimxound/backends/alsa.nim` | `tests/tbackend_alsa.nim` (graceful skip) | DONE |
+| `src/backends/OSS/{OSS,FileDescriptor,Mixer,Engine,Flux}.*` | `nimxound/backends/oss.nim` | `tests/tbackend_oss.nim` (graceful skip) | DONE |
+| `src/backends/PulseAudio/*` | `nimxound/backends/pulse.nim` | `tests/tbackend_pulse.nim` (graceful skip) | DONE |
+| `src/backends/Sndio/*` | `nimxound/backends/sndio.nim` | `tests/tbackend_sndio.nim` (graceful skip) | DONE |
+| `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | DONE |
+| `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | DONE |
+| (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | DONE |
+| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | DONE |
+| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend deterministic, system backends if usable) | DONE |
 | `src/tests/{Common.h,Key.h,RingBuffer.h}` | test helpers in `tests/helpers/` | N/A | N/A |
 
 ## 3. Verification protocol per module
