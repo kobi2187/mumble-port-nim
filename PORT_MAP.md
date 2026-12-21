@@ -61,8 +61,8 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `src/backends/PipeWire/*` | `nimxound/backends/pipewire.nim` | `tests/tbackend_pipewire.nim` (graceful skip) | PLANNED |
 | `src/backends/WASAPI/*` | `nimxound/backends/wasapi.nim` | compile-only on Linux; runtime parked | PLANNED |
 | (extension) | `nimxound/dummy.nim` | `tests/tdummy.nim` | DONE |
-| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | PLANNED |
-| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend deterministic, system backends if usable) | PLANNED |
+| `src/tests/TestEnum/*` | `tests/tenum.nim` | same | DONE |
+| `src/tests/TestLoopback/*` | `tests/tloopback.nim` | same (Dummy backend only: never opens a real microphone) | DONE |
 | `src/tests/{Common.h,Key.h,RingBuffer.h}` | test helpers in `tests/helpers/` | N/A | N/A |
 
 ## 3. Verification protocol per module
