@@ -377,3 +377,15 @@ length-delimited with remaining-bytes check, groups/wire 6-7/field 0 rejected, s
 hand-written message types in `message.nim`. Rejected: protobuf_serialization (test-flag-gated proto2,
 needs patched .proto, 4 heavy deps). Next: port messages one at a time (Version, Authenticate, Ping,
 UserState...) against byte vectors from MumbleTCP.proto field numbers.
+
+## 2026-12-21 — message.nim: Version and Authenticate
+
+- Replaced the pseudo-code draft. Plain value types named `*Msg` (`Version` is already the version
+  tuple in `types.nim`), one `encode`/`decode` pair each; no `Message` base class or timestamp.
+- Test vectors come from Google's protobuf (Python, upb), not from our own reading of the spec.
+- Kept from upstream: all optional fields are always written, v1 saturates minor/patch, v2 wins over
+  v1 when present (even if 0), UTF-8 not enforced. Kept from protobuf: packed `celt_versions`
+  accepted, last duplicate wins, known field with wrong wire type is skipped.
+- Differs from upstream: `decode` replaces list contents instead of appending, leaves the output
+  untouched on failure, and `$AuthenticateMsg` omits password and tokens (log safety).
+- PORT_MAP.md marked unbuilt nimmumble modules DONE; corrected to match ARCHITECTURE.md.

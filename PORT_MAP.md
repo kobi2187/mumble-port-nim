@@ -20,24 +20,24 @@ pending), `DONE` (tests pass), `SPIKE` (PoC only), `N/A` (documented reason).
 | `include/mumble/Crypt.hpp`, `src/Crypt.{hpp,cpp}` | `nimmumble/crypt.nim` | `tests/tcrypt.nim` (NIST/RFC vectors, roundtrips), `tests/tcrypt_regressions.nim` | DONE |
 | `include/mumble/CryptOCB2.hpp`, `src/CryptOCB2.{hpp,cpp}` | `nimmumble/cryptocb2.nim` (isolated legacy cipher) | `tests/tcryptocb2.nim` (oracle vectors + roundtrips), `tests/tcryptocb2_regressions.nim` | DONE |
 | (RFC 8439, no upstream file) | `nimmumble/chacha20poly1305.nim` | `tests/tchacha20poly1305.nim` | DONE |
-| `include/mumble/Key.hpp`, `src/Key.{hpp,cpp}` | `nimmumble/key.nim` | `tests/tkey.nim` | DONE |
-| `include/mumble/Cert.hpp`, `src/Cert.{hpp,cpp}` | `nimmumble/cert.nim` | `tests/tcert.nim` | DONE |
-| `include/mumble/Opus.hpp`, `src/Opus.{hpp,cpp}` | `nimmumble/opus.nim` | `tests/topus.nim` (upstream TestOpus) | DONE |
+| `include/mumble/Key.hpp`, `src/Key.{hpp,cpp}` | `nimmumble/key.nim` | `tests/tkey.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `include/mumble/Cert.hpp`, `src/Cert.{hpp,cpp}` | `nimmumble/cert.nim` | `tests/tcert.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `include/mumble/Opus.hpp`, `src/Opus.{hpp,cpp}` | `nimmumble/opus.nim` | `tests/topus.nim` (upstream TestOpus) | NOT DONE (see ARCHITECTURE.md) |
 | `include/mumble/PacketDataStream.hpp` | `nimmumble/packetdatastream.nim` | `tests/tpacketdatastream.nim` (upstream TestPacketDataStream + wire vectors + hostile input) | DONE |
-| `src/proto/MumbleTCP.proto`, `src/proto/MumbleUDP.proto`, `include/mumble/Message.hpp` | `nimmumble/proto.nim`, `nimmumble/message.nim` | `tests/tmessage.nim`, `tests/tproto_regressions.nim` | DONE |
+| `src/proto/MumbleTCP.proto`, `src/proto/MumbleUDP.proto`, `include/mumble/Message.hpp` | `nimmumble/protowire.nim`, `nimmumble/message.nim` | `tests/tprotowire.nim`, `tests/tmessage.nim` | PARTIAL (Version, Authenticate) |
 | `include/mumble/Pack.hpp`, `src/Pack.cpp` | `nimmumble/pack.nim` | `tests/tpack.nim` (all split points, byte-at-a-time, oversize, compaction) | DONE (framing; message<->protobuf conversion is `message.nim`) |
-| `include/mumble/IP.hpp`, `ipxx/include/ipxx/Address.hpp` | `nimmumble/ip.nim` | `tests/tip.nim` (port of ipxx `tests/Address.cpp`) | DONE |
-| `include/mumble/Endpoint.hpp`, `ipxx/include/ipxx/Endpoint.hpp` | `nimmumble/endpoint.nim` | `tests/tendpoint.nim` (port of ipxx `tests/Endpoint.cpp`) | DONE |
+| `include/mumble/IP.hpp`, `ipxx/include/ipxx/Address.hpp` | `nimmumble/ip.nim` | `tests/tip.nim` (port of ipxx `tests/Address.cpp`) | NOT DONE (see ARCHITECTURE.md) |
+| `include/mumble/Endpoint.hpp`, `ipxx/include/ipxx/Endpoint.hpp` | `nimmumble/endpoint.nim` | `tests/tendpoint.nim` (port of ipxx `tests/Endpoint.cpp`) | NOT DONE (see ARCHITECTURE.md) |
 | `ipxx/include/ipxx/Subnet.hpp` | not used by libmumble; optional `nimmumble/subnet.nim` | optional port of ipxx `tests/Subnet.cpp` | N/A (unused) |
-| `include/mumble/Lib.hpp`, `src/Lib.cpp` | `nimmumble/lib.nim` | `tests/tlib.nim` | DONE |
-| `src/Socket.{hpp,cpp}` | `nimmumble/socket.nim` | via `tests/ttransport.nim` | DONE |
-| `src/Monitor.{hpp,cpp}` | `nimmumble/monitor.nim` | `tests/tmonitor.nim` | DONE |
-| `src/TCP.{hpp,cpp}` | `nimmumble/tcp.nim` | `tests/ttransport.nim` | DONE |
-| `src/UDP.{hpp,cpp}` | `nimmumble/udp.nim` | `tests/ttransport.nim` | DONE |
-| `src/TLS.{hpp,cpp}` | `nimmumble/tls.nim` | `tests/ttls.nim`, `tests/ttls_regressions.nim` | DONE |
-| `include/mumble/Connection.hpp`, `src/Connection.{hpp,cpp}` | `nimmumble/connection.nim` | `tests/tconnection.nim` | DONE |
-| `include/mumble/Peer.hpp`, `src/Peer.{hpp,cpp}` | `nimmumble/peer.nim` | `tests/tpeer.nim` + `tests/tintegration.nim` | DONE |
-| `examples/{MumbleInit.*,ExampleClient/*,ExampleServer/*}` | `examples/` | compile + loopback run | DONE |
+| `include/mumble/Lib.hpp`, `src/Lib.cpp` | `nimmumble/lib.nim` | `tests/tlib.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `src/Socket.{hpp,cpp}` | `nimmumble/socket.nim` | via `tests/ttransport.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `src/Monitor.{hpp,cpp}` | `nimmumble/monitor.nim` | `tests/tmonitor.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `src/TCP.{hpp,cpp}` | `nimmumble/tcp.nim` | `tests/ttransport.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `src/UDP.{hpp,cpp}` | `nimmumble/udp.nim` | `tests/ttransport.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `src/TLS.{hpp,cpp}` | `nimmumble/tls.nim` | `tests/ttls.nim`, `tests/ttls_regressions.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `include/mumble/Connection.hpp`, `src/Connection.{hpp,cpp}` | `nimmumble/connection.nim` | `tests/tconnection.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `include/mumble/Peer.hpp`, `src/Peer.{hpp,cpp}` | `nimmumble/peer.nim` | `tests/tpeer.nim` + `tests/tintegration.nim` | NOT DONE (see ARCHITECTURE.md) |
+| `examples/{MumbleInit.*,ExampleClient/*,ExampleServer/*}` | `examples/` | compile + loopback run | NOT DONE (see ARCHITECTURE.md) |
 | `tests/TestBase64/*` | vectors into `tests/data/base64_vectors.nim` | `tests/tbase64.nim` | DONE |
 | `tests/TestHash/*` | vectors into `tests/data/hash_vectors.nim` | `tests/thash.nim` | DONE |
 | `tests/TestCrypt/*` | `tests/tcrypt.nim`, `tests/tcryptocb2.nim` | same | DONE |

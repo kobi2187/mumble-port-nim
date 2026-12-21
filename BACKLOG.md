@@ -25,7 +25,7 @@ verify in debug/release. Only mark a box done after its test command passes.
       PBOption/defaults, unknown fields, oneof investigated; roundtrip via stream setup
       pending — library v0.6.2 confirms annotation pragmas work).
 - [x] `packetdatastream.nim` (rewritten 2026-12-21, tested) — port `mumble::PacketDataStream` class: seek/rewind/truncate/skip/read-write over `seq[byte]` buffer, varint/length-delimited encoding, bool/float/double, `BufView` management, overshoot tracking. Supports both read and write directions.
-- [ ] `message.nim` — port MumbleTCP proto2 Message types from `include/mumble/Message.hpp` using `{.fieldNumber: N.}` pragmas + `proto2` pragma. Version type ported and tested; 35+ message types defined with common() method. Roundtrip testing pending.
+- [ ] `message.nim` — hand-written types over `protowire.nim`. Done: Version, Authenticate (2 of 27 TCP types). Next: Ping, then UserState; UDP Audio/Ping after.
 - [x] `pack.nim` (framing only; rewritten 2026-12-21) — Pack<NetHeader> template implemented: TCP NetHeader (type uint16 + size uint32) and UDP NetHeader (type uint8), pack function with header+payload layout, basic pack() operator. Protobuf message integration pending.
 
 ## M3 — IP / Endpoint (pure Nim)
