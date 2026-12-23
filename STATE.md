@@ -19,8 +19,12 @@ opt-in backends are not in `nimble test`; run each as, for example,
 
 ## Not verified
 
-- Interoperability with a real Mumble client or server. Checked instead: Google protobuf byte vectors,
-  and a Python `ssl` + protobuf client.
+- A real Mumble client against our example server. The other direction is checked: the example
+  client against Mumble's own server 1.5.517 (Ubuntu package, run on 127.0.0.1) joins, gets UDP
+  working, and hears its 440 Hz tone back through server loopback, 50 of 50 packets at the exact level.
+- Servers before 1.5. They speak the older voice format, which nimmumble does not implement (nor does
+  upstream libmumble). A public 1.3.0 server let the example client join, but dropped its UDP pings
+  and its tunnelled voice.
 - Refusal of TLS 1.1 by our own setting: this system's OpenSSL already refuses it.
 - WASAPI on real Windows, including its low-latency mode, which Wine lacks. The
   platform-independent nimxound tests and the WASAPI test pass with Wine.

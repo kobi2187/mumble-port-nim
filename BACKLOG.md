@@ -57,6 +57,8 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [ ] Update ARCHITECTURE/DECISIONS/STATE/HANDOFF after each verified milestone.
 
 ## M8 — Beyond the port (OPEN)
-- [ ] Try the example client against a real Mumble server, and a real client against the example server.
+- [x] Try the example client against a real Mumble server (1.5.517 on loopback: join, UDP, voice loopback).
+- [ ] Try a real Mumble client against the example server.
+- [ ] Pre-1.5 voice format, if servers older than 1.5 must work (upstream does not support them either).
 - [ ] Windows sockets.
 - [ ] Run the WASAPI tests on real Windows.
