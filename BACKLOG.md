@@ -60,5 +60,6 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [x] Try the example client against a real Mumble server (1.5.517 on loopback: join, UDP, voice loopback).
 - [ ] Try a real Mumble client against the example server.
 - [ ] Pre-1.5 voice format, if servers older than 1.5 must work (upstream does not support them either).
-- [ ] Windows sockets.
+- [x] Windows sockets (socket layer passes under Wine).
+- [ ] Full nimmumble suite on real Windows, with OpenSSL and Opus DLLs.
 - [ ] Run the WASAPI tests on real Windows.

@@ -456,3 +456,18 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
 - version.dll is not used and avrt.dll is loaded only from the system directory: both are common names
   for planted DLLs.
 - Capture was checked like PipeWire's, with a tone through virtual devices. Manual, not in the suite.
+
+## 2026-12-23 — Windows sockets
+
+- `socket.nim` keeps its own `Code`-returning, non-blocking design on `std/nativesockets` (which starts
+  Winsock and creates non-inheritable sockets) plus `winlean` or `posix` for the calls it lacks.
+  Rejected: `std/net` (raises exceptions, buffers, hides datagram truncation); asyncdispatch and
+  chronos (their own event loops, while `Peer` already uses `std/selectors`, which works on Windows).
+- Winsock error numbers are declared under their POSIX names, so `toCode` stays one table.
+- Listening sockets use SO_EXCLUSIVEADDRUSE on Windows. SO_REUSEADDR there lets another program bind
+  the same port and steal connections.
+- UDP sockets turn off SIO_UDP_CONNRESET; otherwise an ICMP reply about one gone client fails the next
+  receive for everyone.
+- A datagram larger than the buffer fails with WSAEMSGSIZE on Windows (POSIX: MSG_TRUNC); both map
+  to `Memory` and the datagram is dropped.
+- Built with mingw and tested with Wine: `tests/tsocket.nim`, which needs neither OpenSSL nor Opus.

@@ -24,9 +24,9 @@
 | `openssl3.nim` | the OpenSSL 3 functions the three TLS/identity modules use | BUILT |
 | `tls.nim` | TLS as a state machine over memory buffers; explicit `VerifyPolicy` (`vpCa` default, `vpPinned`, `vpAcceptAny`) | BUILT |
 | `ip.nim`, `endpoint.nim` | `IP` is the stdlib `IpAddress`; `Endpoint` adds the port and `sockaddr` conversion | BUILT |
-| `socket.nim` | non-blocking TCP and UDP sockets (replaces upstream `Socket`, `TCP`, `UDP`) | BUILT (POSIX only) |
-| `connection.nim` | one TLS connection carrying TCP messages, with limits and timeouts | BUILT (POSIX only) |
-| `peer.nim` | event loop over a listener, connections and a UDP socket (replaces upstream `Monitor` and its threads) | BUILT (POSIX only) |
+| `socket.nim` | non-blocking TCP and UDP sockets (replaces upstream `Socket`, `TCP`, `UDP`) | BUILT (POSIX, Windows) |
+| `connection.nim` | one TLS connection carrying TCP messages, with limits and timeouts | BUILT (POSIX, Windows) |
+| `peer.nim` | event loop over a listener, connections and a UDP socket (replaces upstream `Monitor` and its threads) | BUILT (POSIX, Windows) |
 | `opus.nim` | libopus wrapper; not in the umbrella, because importing it makes libopus mandatory | BUILT |
 
 ### Package `nimxound` (port of libxound)
@@ -72,10 +72,13 @@
   APIs accept `openArray` where possible; ownership returns `seq[byte]`.
 - Threading: everything in `nimmumble` runs inside `Peer.poll` on the caller's thread. A real
   client also has audio callbacks on another thread, so it needs a queue plus `Peer.wakeup`.
-- Windows: `socket`, `connection` and `peer` are POSIX only.
+- Windows: `Peer` waits with `select()` (std/selectors), capped at FD_SETSIZE = 64 sockets by
+  default, so about 60 clients. Raise with `--passC:-DFD_SETSIZE=1024`, or move to IOCP if needed.
 - Audio backends may need per-backend internal state opaque outside module.
 
 ## 4. Drift log
+
+- 2026-12-23: `socket.nim` runs on Windows too (std/nativesockets + winlean); handles are `int`.
 
 - 2026-12-21: nimxound backends bind their libraries through `optlib.nim` instead of the `dynlib`
   pragma; PipeWire and WASAPI backends built.

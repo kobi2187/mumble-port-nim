@@ -28,4 +28,6 @@ opt-in backends are not in `nimble test`; run each as, for example,
 - Refusal of TLS 1.1 by our own setting: this system's OpenSSL already refuses it.
 - WASAPI on real Windows, including its low-latency mode, which Wine lacks. The
   platform-independent nimxound tests and the WASAPI test pass with Wine.
-- nimmumble on Windows (sockets are POSIX only) and anything on macOS.
+- nimmumble on real Windows. The socket layer (`tests/tsocket.nim`) passes under Wine; the other
+  tests need OpenSSL and Opus DLLs, not available here. Wine does not reproduce the UDP reset that
+  `SIO_UDP_CONNRESET` turns off, so that part is only covered on real Windows. Nothing on macOS.
