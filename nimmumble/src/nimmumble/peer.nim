@@ -7,6 +7,7 @@
 ## another one.
 
 import std/[monotimes, selectors, tables, times]
+from std/nativesockets import SocketHandle
 import ./[connection, endpoint, socket, tls, types, udpmessage]
 
 type
@@ -30,8 +31,8 @@ type
     wake: SelectEvent
     listener, udp: Socket
     serverCtx: TlsContext
-    connections: Table[cint, Connection]
-    writing: Table[cint, bool] ## write interest currently registered
+    connections: Table[int, Connection]
+    writing: Table[int, bool] ## write interest currently registered
     listenerPausedUntil: MonoTime
     listenerPaused: bool
 
@@ -57,7 +58,7 @@ proc udpEndpoint*(p: Peer): Endpoint = p.udp.localEndpoint
 proc closeTcp*(p: Peer) =
   ## Stop listening; established connections stay.
   if not p.listener.isValid: return
-  if not p.listenerPaused: p.selector.unregister(int(p.listener.handle))
+  if not p.listenerPaused: p.selector.unregister(SocketHandle(p.listener.handle))
   p.listenerPaused = false
   p.listener.close()
 
@@ -69,12 +70,12 @@ proc listenTcp*(p: Peer, e: Endpoint, ctx: sink TlsContext, v6Only = false): Cod
   if code != Code.Success: return code
   p.listener = s
   p.serverCtx = ctx
-  p.selector.registerHandle(int(p.listener.handle), {Event.Read}, skListener)
+  p.selector.registerHandle(SocketHandle(p.listener.handle), {Event.Read}, skListener)
   Code.Success
 
 proc closeUdp*(p: Peer) =
   if not p.udp.isValid: return
-  p.selector.unregister(int(p.udp.handle))
+  p.selector.unregister(SocketHandle(p.udp.handle))
   p.udp.close()
 
 proc bindUdp*(p: Peer, e: Endpoint, v6Only = false): Code =
@@ -82,7 +83,7 @@ proc bindUdp*(p: Peer, e: Endpoint, v6Only = false): Code =
   var (code, s) = bindUdp(e, v6Only)
   if code != Code.Success: return code
   p.udp = s
-  p.selector.registerHandle(int(p.udp.handle), {Event.Read}, skUdp)
+  p.selector.registerHandle(SocketHandle(p.udp.handle), {Event.Read}, skUdp)
   Code.Success
 
 proc sendUdp*(p: Peer, peer: Endpoint, packet: openArray[byte]): Code =
@@ -94,7 +95,7 @@ proc add*(p: Peer, c: Connection): Code =
   c.watched = true
   p.connections[c.handle] = c
   p.writing[c.handle] = false
-  p.selector.registerHandle(int(c.handle), {Event.Read}, skConnection)
+  p.selector.registerHandle(SocketHandle(c.handle), {Event.Read}, skConnection)
   c.start()
   if c.state == csEnded: Code.Failure else: Code.Success
 
@@ -103,7 +104,7 @@ proc wakeup*(p: Peer) =
   p.wake.trigger()
 
 proc drop(p: Peer, c: Connection) =
-  p.selector.unregister(int(c.handle))
+  p.selector.unregister(SocketHandle(c.handle))
   p.connections.del c.handle
   p.writing.del c.handle
   c.watched = false
@@ -121,11 +122,11 @@ proc maintain(p: Peer) =
     if c.state == csEnded: p.drop(c)
     elif p.writing[c.handle] != c.wantsWrite:
       p.writing[c.handle] = c.wantsWrite
-      p.selector.updateHandle(int(c.handle),
+      p.selector.updateHandle(SocketHandle(c.handle),
         if c.wantsWrite: {Event.Read, Event.Write} else: {Event.Read})
   if p.listenerPaused and now >= p.listenerPausedUntil:
     p.listenerPaused = false
-    p.selector.registerHandle(int(p.listener.handle), {Event.Read}, skListener)
+    p.selector.registerHandle(SocketHandle(p.listener.handle), {Event.Read}, skListener)
 
 proc acceptAll(p: Peer) =
   for _ in 0 ..< acceptsPerPoll:
@@ -139,7 +140,7 @@ proc acceptAll(p: Peer) =
     of Code.Open, Code.Memory:
       # Out of descriptors: the client stays queued, so the listener would be
       # reported ready forever. Look away for a moment instead of spinning.
-      p.selector.unregister(int(p.listener.handle))
+      p.selector.unregister(SocketHandle(p.listener.handle))
       p.listenerPaused = true
       p.listenerPausedUntil = getMonoTime() + initDuration(milliseconds = acceptPauseMs)
       p.report(code)
@@ -188,7 +189,7 @@ proc poll*(p: Peer, timeoutMs = -1) =
   if (p.connections.len > 0 or p.listenerPaused) and (wait < 0 or wait > timeoutCheckMs):
     wait = timeoutCheckMs
   for ev in p.selector.select(wait):
-    let fd = cint(ev.fd)
+    let fd = ev.fd
     if p.connections.hasKey(fd):
       let c = p.connections[fd]
       if Event.Write in ev.events: c.flush()

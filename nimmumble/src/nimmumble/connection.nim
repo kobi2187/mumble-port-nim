@@ -44,7 +44,7 @@ const
   chunksPerCall = 16 ## then let other connections have a turn
 
 func state*(c: Connection): ConnectionState = c.state
-func handle*(c: Connection): cint = c.socket.handle
+func handle*(c: Connection): int = c.socket.handle
 func wantsWrite*(c: Connection): bool = c.state != csEnded and c.sent < c.queue.len
 proc endpoint*(c: Connection): Endpoint = c.socket.localEndpoint
 proc peerEndpoint*(c: Connection): Endpoint = c.socket.peerEndpoint

@@ -4,7 +4,7 @@
 ## `sockaddr_in6`; IPv4 peers appear as mapped addresses there and as plain
 ## IPv4 here. IPv6 scope ids are not represented (nor by `IpAddress`).
 
-import std/[nativesockets, net, options, posix]
+import std/[nativesockets, net, options]
 import ./ip
 export net.Port, net.`==`, net.`$`
 
@@ -24,7 +24,7 @@ func `$`*(e: Endpoint): string =
   of IpAddressFamily.IPv6: "[" & $e.ip & "]:" & $e.port
 
 proc toSockAddr6*(e: Endpoint): Sockaddr_in6 =
-  result.sin6_family = TSa_Family(posix.AF_INET6)
+  result.sin6_family = typeof(result.sin6_family)(toInt(Domain.AF_INET6))
   result.sin6_port = nativesockets.htons(uint16(e.port))
   let bytes = e.ip.toV6Bytes
   copyMem(addr result.sin6_addr, unsafeAddr bytes[0], 16)
