@@ -8,13 +8,9 @@
 
 import ./nimmumble/[types, endian, base64, hash, chacha20poly1305, crypt, cryptocb2,
   packetdatastream, pack, protowire, message, udpmessage, voicecrypt, ip,
-  endpoint, key, cert, tls]
+  endpoint, key, cert, tls, socket, connection, peer]
 export types, endian, base64, hash, chacha20poly1305, crypt, cryptocb2,
   packetdatastream, pack, protowire, message, udpmessage, voicecrypt, ip,
-  endpoint, key, cert, tls
-
-when defined(posix):
-  import ./nimmumble/[socket, connection, peer]
-  export socket, connection, peer
+  endpoint, key, cert, tls, socket, connection, peer
 
 const nimmumbleVersion* = "0.1.0"
