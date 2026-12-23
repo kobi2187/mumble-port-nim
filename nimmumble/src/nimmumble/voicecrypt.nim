@@ -9,13 +9,14 @@
 ## million tries. That is acceptable for voice only: do not act on UDP content
 ## beyond playing audio and answering pings.
 
-import std/options
+import std/[monotimes, options, times]
 import ./[cryptocb2, message]
 
 const
   maxVoicePacket* = 1024 ## encrypted
   overhead = 4
   window = 30 ## how many packets late one may arrive
+  resyncAfter = initDuration(seconds = 5) ## of silence, and between requests
 
 type
   Nonce = array[16, byte] # little-endian counter
@@ -25,6 +26,7 @@ type
     sendNonce, recvNonce: Nonce
     seen: uint32 ## bit i: counter `recvNonce - i` was accepted
     good*, late*, lost*: uint32 ## received packets, as reported in `PingMsg`
+    lastGood, lastAsked: MonoTime
 
 func `$`*(v: VoiceCrypt): string =
   ## Never the key.
@@ -40,9 +42,10 @@ func add(n: var Nonce, delta: int) =
     b = uint8(sum and 0xFF)
     carry = sum shr 8 # arithmetic shift: borrows are -1
 
-func setRecvNonce(v: var VoiceCrypt, nonce: openArray[byte]) =
+proc setRecvNonce(v: var VoiceCrypt, nonce: openArray[byte]) =
   copyMem(addr v.recvNonce[0], unsafeAddr nonce[0], 16)
   v.seen = uint32.high # nothing from before this point, so no replays
+  v.lastGood = getMonoTime() # give voice time to arrive before asking again
 
 proc initVoiceCrypt*(): VoiceCrypt =
   ## Server side: fresh random key and nonces. Send `setupMsg` to the client.
@@ -121,4 +124,15 @@ proc decrypt*(v: var VoiceCrypt, packet: openArray[byte], plain: var seq[byte]):
     inc v.late
     if v.lost > 0: dec v.lost # it was counted when the later one arrived
   inc v.good
+  v.lastGood = getMonoTime()
+  true
+
+proc resyncDue*(v: var VoiceCrypt, now = getMonoTime()): bool =
+  ## Client side: true when nothing has decrypted for 5 s, at most once per
+  ## 5 s; then send an empty `CryptSetupMsg` and `apply` the answer. Packets
+  ## that fail to decrypt are what usually precede this, but they never cause
+  ## more than one small request per 5 s, whoever sends them.
+  if not v.isReady or now - v.lastGood < resyncAfter or now - v.lastAsked < resyncAfter:
+    return false
+  v.lastAsked = now
   true

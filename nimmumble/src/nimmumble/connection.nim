@@ -16,6 +16,8 @@ type
     ## Any of these may be nil. Closing the connection inside one is fine.
     opened*: proc ()                 ## handshake done; check `peerChain` here
     frame*: proc (frame: TcpFrame)   ## a message; see `message.decode`
+    skipped*: proc (msgType: uint16, size: int)
+      ## a message over `maxPayload`, dropped; the connection goes on
     closed*: proc ()                 ## ended by either side
     failed*: proc (code: Code)
 
@@ -134,10 +136,13 @@ proc deliver(c: Connection) =
     let n = c.tls.read(buf)
     if n == 0: break
     c.framer.feed(buf.toOpenArray(0, n - 1))
+    if c.framer.skipping: c.lastActivity = getMonoTime() # a big message still arriving
     var frame: TcpFrame
     while c.state == csOpen and c.framer.next(frame):
       c.lastActivity = getMonoTime()
-      if c.feedback.frame != nil: c.feedback.frame(frame)
+      if frame.oversize > 0:
+        if c.feedback.skipped != nil: c.feedback.skipped(frame.msgType, frame.oversize)
+      elif c.feedback.frame != nil: c.feedback.frame(frame)
     if not c.framer.ok: c.finish(Code.Invalid)
 
 proc process*(c: Connection) =

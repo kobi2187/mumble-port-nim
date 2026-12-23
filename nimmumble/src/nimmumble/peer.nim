@@ -27,6 +27,10 @@ type
     feedback*: PeerFeedback
     limits*: ConnectionLimits ## for accepted connections
     maxConnections*: int = 1000
+    maxPingsPerSecond*: int = 100
+      ## Unauthenticated pings passed to `ping`/`legacyPing`, in total; the rest
+      ## are dropped. Their replies are larger and their sources can be forged,
+      ## so without a cap the server amplifies floods aimed at others. 0: none.
     selector: Selector[SourceKind]
     wake: SelectEvent
     listener, udp: Socket
@@ -35,6 +39,8 @@ type
     writing: Table[int, bool] ## write interest currently registered
     listenerPausedUntil: MonoTime
     listenerPaused: bool
+    pingTokens: float
+    pingRefilled: MonoTime
 
 const
   maxDatagram = 2048     ## Mumble packets stay below 1024
@@ -153,16 +159,29 @@ proc acceptAll(p: Peer) =
     let c = newConnection(s, p.serverCtx, limits = p.limits)
     if not p.feedback.accepted(c, peer) or p.add(c) == Code.Open: c.release()
 
+proc allowPing(p: Peer): bool =
+  ## Token bucket: one second's worth may come at once, then the steady rate.
+  if p.maxPingsPerSecond <= 0: return true
+  let now = getMonoTime()
+  let rate = float(p.maxPingsPerSecond)
+  let earned = float((now - p.pingRefilled).inMicroseconds) * rate / 1e6
+  p.pingTokens = min(rate, p.pingTokens + earned)
+  p.pingRefilled = now
+  if p.pingTokens < 1: return false
+  p.pingTokens -= 1
+  true
+
 proc dispatch(p: Peer, peer: Endpoint, packet: openArray[byte]) =
   if isLegacyPingRequest(packet) and packet.len == legacyPingRequestLen:
-    if p.feedback.legacyPing != nil: p.feedback.legacyPing(peer, parseLegacyPing(packet).get)
+    if p.feedback.legacyPing != nil and p.allowPing():
+      p.feedback.legacyPing(peer, parseLegacyPing(packet).get)
     return
   if packet.len > 1 and packet[0] == uint8(ord(umPing)):
     # The first byte of an encrypted packet is a counter and can be 1 too, so
     # only the exact bytes a protobuf encoder writes are taken for a ping.
     var ping: UdpPingMsg
     if decode(packet.toOpenArray(1, packet.high), ping) and toDatagram(ping) == packet:
-      if p.feedback.ping != nil: p.feedback.ping(peer, ping)
+      if p.feedback.ping != nil and p.allowPing(): p.feedback.ping(peer, ping)
       return
   if packet.len > 0 and p.feedback.encrypted != nil: p.feedback.encrypted(peer, @packet)
 

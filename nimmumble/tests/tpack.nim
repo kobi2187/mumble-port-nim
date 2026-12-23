@@ -64,8 +64,38 @@ block framer_limit_is_configurable:
   f.feed(encodeTcp(1, payload(10)))
   var fr: TcpFrame
   doAssert f.next(fr) and fr.payload.len == 10
-  f.feed(@[0'u8, 1, 0, 0, 0, 11])
+  f.feed(encodeTcp(2, payload(11), maxPayload = 11))
+  doAssert f.next(fr) and fr.oversize == 11 and fr.msgType == 2 and fr.payload.len == 0
+  doAssert f.ok
+
+block framer_streams_past_oversize_frames:
+  # Larger than the limit but within Mumble's 8 MiB: the bytes are dropped as
+  # they arrive, never held, and the stream goes on.
+  const big = 200_000
+  var f = initTcpFramer() # 65535
+  var stream = encodeTcp(7, payload(big), maxPayload = big)
+  stream.add encodeTcp(3, @[9'u8])
+  var fr: TcpFrame
+  var seen: seq[(uint16, int, int)]
+  var most = 0
+  var i = 0
+  while i < stream.len: # 1000-byte chunks
+    f.feed(stream.toOpenArray(i, min(i + 999, stream.high)))
+    i += 1000
+    most = max(most, f.buffered)
+    while f.next(fr): seen.add (fr.msgType, fr.oversize, fr.payload.len)
+  doAssert seen == @[(7'u16, big, 0), (3'u16, 0, 1)], $seen
+  doAssert most <= 1006 and f.ok and f.buffered == 0 # never held the big payload
+
+block framer_fails_beyond_protocol_maximum:
+  var f = initTcpFramer()
+  f.feed(@[0x00'u8, 0x01, 0x00, 0x80, 0x00, 0x01]) # 8 MiB + 1
+  var fr: TcpFrame
   doAssert not f.next(fr) and not f.ok
+  f.feed(@[0x00'u8, 0x01, 0x00, 0x80, 0x00, 0x00]) # exactly 8 MiB would be skipped
+  var g = initTcpFramer()
+  g.feed(@[0x00'u8, 0x01, 0x00, 0x80, 0x00, 0x00])
+  doAssert g.next(fr) and fr.oversize == maxTcpSkip and g.ok
 
 block framer_default_matches_upstream_limit:
   doAssert maxTcpPayload == 65535 # upstream Connection::process rejects larger

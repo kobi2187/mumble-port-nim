@@ -7,9 +7,10 @@
 ##     -days 365 -subj /CN=localhost -keyout key.pem -out cert.pem
 ##
 ## Port of upstream's ExampleServer, which only answers pings; this one relays.
-## It is an example: there are no passwords, bans or rate limits.
+## It is an example: there are no passwords or bans. Rate limits: unauthenticated
+## pings (in `Peer`) and voice resync answers.
 
-import std/[options, os, strutils, tables]
+import std/[monotimes, options, os, strutils, tables, times]
 import nimmumble
 
 type
@@ -21,6 +22,7 @@ type
     ip: IP
     udp: Option[Endpoint] ## known once a packet from there decrypts
     crypt: VoiceCrypt
+    lastResync: MonoTime
 
   Server* = ref object
     peer*: Peer
@@ -164,7 +166,11 @@ proc handleFrame(s: Server, u: User, f: TcpFrame) =
       with TextMessageMsg: s.handleText(u, m)
     of tmCryptSetup:
       with CryptSetupMsg:
-        if m.clientNonce.isNone: discard u.conn.send(u.crypt.resyncMsg)
+        if m.clientNonce.isNone:
+          # At most once a second: requests are cheap to send in bulk.
+          if getMonoTime() - u.lastResync >= initDuration(seconds = 1):
+            u.lastResync = getMonoTime()
+            discard u.conn.send(u.crypt.resyncMsg)
         else: discard u.crypt.applyClientNonce(m)
     of tmPermissionQuery:
       with PermissionQueryMsg:
@@ -212,6 +218,7 @@ proc newServer*(log: proc (line: string) = nil): Server =
   s.peer.feedback.accepted = proc (c: Connection, peer: Endpoint): bool = s.accept(c, peer)
   s.peer.feedback.encrypted = proc (peer: Endpoint, packet: seq[byte]) =
     s.handleEncrypted(peer, packet)
+  s.peer.maxPingsPerSecond = 100 # unauthenticated replies, in total (Peer's default)
   s.peer.feedback.ping = proc (peer: Endpoint, ping: UdpPingMsg) =
     var reply = ping
     s.fill(reply)

@@ -15,14 +15,20 @@
 ##   payload is awaited or buffered, against `maxPayload` (default 65535, the
 ##   limit upstream's `Connection::process` enforces);
 ## - a violation is sticky and the buffer is released, so a hostile peer
-##   cannot keep the connection holding memory.
+##   cannot keep the connection holding memory;
+## - a frame over `maxPayload` but within Mumble's 8 MiB is not an error: it is
+##   reported at once (`oversize`) and its bytes are dropped as they arrive. One
+##   user's large image message then costs a client that message, not the
+##   connection (upstream disconnected).
 
 const
   tcpHeaderLen* = 6
   maxTcpPayload* = 65535
     ## Default payload cap; matches upstream `Connection::process`. Real
     ## Mumble servers may send larger messages (up to 8 MiB); raise it with
-    ## `initTcpFramer(maxPayload = ...)` when talking to one.
+    ## `initTcpFramer(maxPayload = ...)` to receive such messages.
+  maxTcpSkip* = 8 * 1024 * 1024
+    ## Larger frames end the stream; Mumble itself sends nothing bigger.
 
 type
   PackError* = object of CatchableError
@@ -30,11 +36,13 @@ type
   TcpFrame* = object
     msgType*: uint16
     payload*: seq[byte]
+    oversize*: int ## > 0: the payload had this many bytes and was dropped
 
   TcpFramer* = object
     buf: seq[byte]
     start: int ## read offset into `buf` (compacted lazily)
     maxPayload: int
+    skipLeft: int ## bytes of an oversize payload still to drop
     failed: bool
 
 func encodeTcp*(msgType: uint16, payload: openArray[byte],
@@ -54,6 +62,9 @@ func encodeTcp*(msgType: uint16, payload: openArray[byte],
 func initTcpFramer*(maxPayload = maxTcpPayload): TcpFramer =
   TcpFramer(maxPayload: maxPayload)
 
+func skipping*(f: TcpFramer): bool = f.skipLeft > 0
+  ## Still dropping an oversize payload.
+
 func ok*(f: TcpFramer): bool = not f.failed
   ## False once the peer violated the framing (oversize length).
 
@@ -61,9 +72,12 @@ func buffered*(f: TcpFramer): int = f.buf.len - f.start
   ## Bytes held that do not yet form a whole frame.
 
 proc feed*(f: var TcpFramer, data: openArray[byte]) =
-  ## Append received bytes. After a violation, input is discarded.
+  ## Append received bytes. After a violation, input is discarded, and so are
+  ## the bytes of an oversize payload.
   if f.failed: return
-  f.buf.add data
+  let drop = min(f.skipLeft, data.len)
+  f.skipLeft -= drop
+  f.buf.add data.toOpenArray(drop, data.high)
 
 func headerLen(f: TcpFramer): uint32 =
   for i in 2 ..< tcpHeaderLen:
@@ -74,16 +88,24 @@ proc next*(f: var TcpFramer, frame: var TcpFrame): bool =
   ## the stream is invalid (check `ok`).
   if f.failed or f.buffered < tcpHeaderLen: return false
   let size = f.headerLen
-  if uint64(size) > uint64(f.maxPayload):
+  if uint64(size) > uint64(maxTcpSkip):
     f.failed = true
     f.buf = @[] # release whatever the peer made us hold
     f.start = 0
     return false
-  if f.buffered < tcpHeaderLen + int(size): return false
   frame.msgType = (uint16(f.buf[f.start]) shl 8) or uint16(f.buf[f.start + 1])
-  let p = f.start + tcpHeaderLen
-  frame.payload = f.buf[p ..< p + int(size)]
-  f.start = p + int(size)
+  if int(size) > f.maxPayload:
+    frame.payload = @[]
+    frame.oversize = int(size)
+    let have = min(f.buffered - tcpHeaderLen, int(size))
+    f.start += tcpHeaderLen + have
+    f.skipLeft = int(size) - have # the rest is dropped by `feed`
+  else:
+    if f.buffered < tcpHeaderLen + int(size): return false
+    let p = f.start + tcpHeaderLen
+    frame.payload = f.buf[p ..< p + int(size)]
+    frame.oversize = 0
+    f.start = p + int(size)
   if f.start == f.buf.len: # drained: reset instead of growing forever
     f.buf.setLen(0)
     f.start = 0

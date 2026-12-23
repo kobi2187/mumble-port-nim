@@ -1,4 +1,4 @@
-import std/[assertions, options, strutils]
+import std/[assertions, monotimes, options, strutils, times]
 import nimmumble/[message, types, voicecrypt]
 
 proc pair(): (VoiceCrypt, VoiceCrypt) =
@@ -87,3 +87,26 @@ block bad_input:
   doAssert client.encrypt(newSeq[byte](1020)).len == maxVoicePacket
   doAssert client.encrypt(newSeq[byte](1021)).len == 0
   doAssert "key" notin toLowerAscii($client)
+
+block resync_requests_after_a_long_loss:
+  # Past 127 lost packets the one-byte counter cannot be rebuilt; the client
+  # then asks the server for its nonce, rarely enough not to be a lever.
+  var (server, client) = pair()
+  let t0 = getMonoTime()
+  doAssert not client.resyncDue(t0) # just set up
+  for _ in 0 ..< 200: discard server.encrypt(toBytes("lost"))
+  let late = server.encrypt(toBytes("x"))
+  doAssert client.open(late) == "REJECTED"
+  let s = initDuration(seconds = 1)
+  doAssert not client.resyncDue(t0 + 4 * s) # not yet 5 s without voice
+  doAssert client.resyncDue(t0 + 6 * s)
+  doAssert not client.resyncDue(t0 + 7 * s) # asked already
+  doAssert not client.resyncDue(t0 + 10 * s)
+  doAssert client.resyncDue(t0 + 12 * s) # once per 5 s at most
+  doAssert client.apply(server.resyncMsg)
+  doAssert client.open(server.encrypt(toBytes("back"))) == "back"
+  doAssert not client.resyncDue(getMonoTime() + 4 * s) # voice flows again
+
+block resync_never_due_without_a_key:
+  var v: VoiceCrypt
+  doAssert not v.resyncDue(getMonoTime() + initDuration(hours = 1))

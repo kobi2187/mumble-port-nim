@@ -183,6 +183,23 @@ block oversized_message_ends_connection:
   doAssert codes == @[Invalid] and s.state == csEnded
   server.close(); client.close()
 
+block large_message_is_skipped_not_fatal:
+  # Over maxPayload but within Mumble's 8 MiB (e.g. a big image message relayed
+  # by a real server): dropped, and the next message still arrives.
+  var skipped: seq[(uint16, int)]
+  var got: seq[uint16]
+  var codes: seq[Code]
+  let (server, client, s, c) = openPair(onServer = ConnectionFeedback(
+    skipped: (proc (t: uint16, size: int) = skipped.add (t, size)),
+    frame: (proc (f: TcpFrame) = got.add f.msgType),
+    failed: (proc (code: Code) = codes.add code)))
+  doAssert c.sendFrame(encodeTcp(11, newSeq[byte](200_000), maxPayload = 200_000)) == Success
+  doAssert c.send(TextMessageMsg(message: "after")) == Success
+  until([server, client], got.len == 1)
+  doAssert skipped == @[(11'u16, 200_000)] and got == @[uint16(ord(tmTextMessage))]
+  doAssert codes.len == 0 and s.state == csOpen
+  server.close(); client.close()
+
 block slow_reader_is_dropped: # and never blocks the sender
   var codes: seq[Code]
   var limits = ConnectionLimits()
@@ -262,6 +279,32 @@ block udp:
   until([b], packets.len == 2)
   doAssert pings == @[ping] and legacy == @[LegacyPing(timestamp: 5)]
   doAssert packets == @[@[1'u8, 0x78, 1, 9], @[200'u8, 1, 2]]
+  a.close(); b.close()
+
+block unauthenticated_pings_are_rate_limited:
+  # Replies are larger than requests and sources can be forged, so the total
+  # is capped: a flood cannot turn the server into an amplifier.
+  var pings = 0
+  var packets = 0
+  let a = newPeer()
+  let b = newPeer()
+  b.maxPingsPerSecond = 20
+  b.feedback.ping = proc (peer: Endpoint, m: UdpPingMsg) = inc pings
+  b.feedback.legacyPing = proc (peer: Endpoint, m: LegacyPing) = inc pings
+  b.feedback.encrypted = proc (peer: Endpoint, p: seq[byte]) = inc packets
+  doAssert a.bindUdp(loop4) == Success and b.bindUdp(loop4) == Success
+  let dst = initEndpoint(loop4.ip, b.udpEndpoint.port)
+  for i in 0 ..< 100:
+    discard a.sendUdp(dst, toDatagram(UdpPingMsg(timestamp: uint64(i + 1))))
+    discard a.sendUdp(dst, encodeRequest(LegacyPing(timestamp: uint64(i))))
+  discard a.sendUdp(dst, @[200'u8, 1, 2]) # other traffic is not counted
+  until([b], packets == 1)
+  for _ in 0 ..< 5: b.poll(5)
+  doAssert pings in 20 .. 22, $pings # a burst of one second's worth, then dropped
+  sleep(500)
+  discard a.sendUdp(dst, toDatagram(UdpPingMsg(timestamp: 1)))
+  let before = pings
+  until([b], pings > before) # refilled over time
   a.close(); b.close()
 
 block wakeup_from_another_thread:

@@ -92,6 +92,8 @@ proc connect*(server: Endpoint, name: string, tls: sink TlsConfig): Client =
 proc poll*(c: Client, timeoutMs: int) =
   c.peer.poll(timeoutMs)
   if c.session.isSome and getMonoTime() - c.lastPing > pingEvery: c.sendPings()
+  # Voice stopped decrypting (e.g. after a long loss): ask for the server's nonce.
+  if c.udpWorks and c.crypt.resyncDue(): discard c.conn.send(CryptSetupMsg())
 
 proc sendVoice*(c: Client, opusData: seq[byte], target = 0'u32, last = false) =
   ## One 10 ms unit per frame number; packets here hold 20 ms.
