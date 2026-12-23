@@ -92,10 +92,11 @@ proc sendUdp*(p: Peer, peer: Endpoint, packet: openArray[byte]): Code =
 proc add*(p: Peer, c: Connection): Code =
   ## Watch `c` and start its handshake. It is removed by itself when it ends.
   if c.state == csEnded or c.watched: return Code.Invalid
+  try: p.selector.registerHandle(SocketHandle(c.handle), {Event.Read}, skConnection)
+  except IOSelectorsException: return Code.Open # full: Windows select() holds 64 sockets
   c.watched = true
   p.connections[c.handle] = c
   p.writing[c.handle] = false
-  p.selector.registerHandle(SocketHandle(c.handle), {Event.Read}, skConnection)
   c.start()
   if c.state == csEnded: Code.Failure else: Code.Success
 
@@ -150,8 +151,7 @@ proc acceptAll(p: Peer) =
       return
     if p.connections.len >= p.maxConnections or p.feedback.accepted == nil: continue
     let c = newConnection(s, p.serverCtx, limits = p.limits)
-    if p.feedback.accepted(c, peer): discard p.add(c)
-    else: c.release()
+    if not p.feedback.accepted(c, peer) or p.add(c) == Code.Open: c.release()
 
 proc dispatch(p: Peer, peer: Endpoint, packet: openArray[byte]) =
   if isLegacyPingRequest(packet) and packet.len == legacyPingRequestLen:
