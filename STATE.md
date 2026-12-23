@@ -25,6 +25,8 @@ opt-in backends are not in `nimble test`; run each as, for example,
 - Servers before 1.5. They speak the older voice format, which nimmumble does not implement (nor does
   upstream libmumble). A public 1.3.0 server let the example client join, but dropped its UDP pings
   and its tunnelled voice.
+- A Windows build of the examples: `chacha20poly1305.nim` links libsodium at build time, and there
+  is no mingw libsodium here. OpenSSL 3 (already required) has the same cipher.
 - Refusal of TLS 1.1 by our own setting: this system's OpenSSL already refuses it.
 - WASAPI on real Windows, including its low-latency mode, which Wine lacks. The
   platform-independent nimxound tests and the WASAPI test pass with Wine.

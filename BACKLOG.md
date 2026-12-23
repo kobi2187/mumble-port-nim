@@ -62,4 +62,5 @@ verify in debug/release. Only mark a box done after its test command passes.
 - [ ] Pre-1.5 voice format, if servers older than 1.5 must work (upstream does not support them either).
 - [x] Windows sockets (socket layer passes under Wine).
 - [ ] Full nimmumble suite on real Windows, with OpenSSL and Opus DLLs.
+- [ ] ChaCha20-Poly1305 through OpenSSL instead of libsodium (one dependency fewer; unblocks Windows).
 - [ ] Run the WASAPI tests on real Windows.

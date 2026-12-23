@@ -14,7 +14,7 @@
 | `chacha20poly1305.nim` | RFC 8439 AEAD in pure Nim | BUILT |
 | `cryptocb2.nim` | pure-Nim OCB2 on AES-128-ECB (nimcrypto), hardened | BUILT |
 | `packetdatastream.nim` | Bounded cursor + Mumble varint codec over `seq[byte]` | BUILT |
-| `pack.nim` | Wire framing only: TCP `encodeTcp` + incremental `TcpFramer` (length cap checked at header time), UDP `encodeUdp`/`decodeUdp` | BUILT |
+| `pack.nim` | Wire framing only: TCP `encodeTcp` + incremental `TcpFramer` (length cap checked at header time; frames over the cap and within 8 MiB are dropped as they stream in), UDP `encodeUdp`/`decodeUdp` | BUILT |
 | `protowire.nim` | Protobuf wire codec: `ProtoWriter`/`ProtoReader`, bounds-checked, sticky `ok` | BUILT |
 | `protocodec.nim` | Generic message codec driven by field-number pragmas | BUILT |
 | `message.nim` | All TCP message types, `encode`/`decode`/`toFrame` | BUILT |
@@ -26,7 +26,7 @@
 | `ip.nim`, `endpoint.nim` | `IP` is the stdlib `IpAddress`; `Endpoint` adds the port and `sockaddr` conversion | BUILT |
 | `socket.nim` | non-blocking TCP and UDP sockets (replaces upstream `Socket`, `TCP`, `UDP`) | BUILT (POSIX, Windows) |
 | `connection.nim` | one TLS connection carrying TCP messages, with limits and timeouts | BUILT (POSIX, Windows) |
-| `peer.nim` | event loop over a listener, connections and a UDP socket (replaces upstream `Monitor` and its threads) | BUILT (POSIX, Windows) |
+| `peer.nim` | event loop over a listener, connections and a UDP socket (replaces upstream `Monitor` and its threads); caps unauthenticated pings | BUILT (POSIX, Windows) |
 | `opus.nim` | libopus wrapper; not in the umbrella, because importing it makes libopus mandatory | BUILT |
 
 ### Package `nimxound` (port of libxound)
@@ -77,6 +77,8 @@
 - Audio backends may need per-backend internal state opaque outside module.
 
 ## 4. Drift log
+
+- 2026-12-23: `ConnectionFeedback.skipped`, `Peer.maxPingsPerSecond` and `VoiceCrypt.resyncDue` added (security review).
 
 - 2026-12-23: `socket.nim` runs on Windows too (std/nativesockets + winlean); handles are `int`.
 

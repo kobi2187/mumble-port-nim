@@ -471,3 +471,20 @@ UserState...) against byte vectors from MumbleTCP.proto field numbers.
 - A datagram larger than the buffer fails with WSAEMSGSIZE on Windows (POSIX: MSG_TRUNC); both map
   to `Memory` and the datagram is dropped.
 - Built with mingw and tested with Wine: `tests/tsocket.nim`, which needs neither OpenSSL nor Opus.
+
+## 2026-12-23 — Security review of what came over from upstream
+
+- Oversize TCP messages: protobuf cannot be decoded in pieces, so "streaming" means dropping. A frame
+  over `maxPayload` (64 KiB) but within 8 MiB is reported at once (`ConnectionFeedback.skipped`) and
+  its bytes are discarded as they arrive; larger frames still end the connection. Rejected: raising the
+  buffer to 8 MiB by default (memory per connection), and disconnecting as upstream did (any user's
+  large image message on a real server kicked nimmumble clients).
+- Unauthenticated pings: one global token bucket in `Peer` (`maxPingsPerSecond`, default 100), not a
+  per-source table, because sources are forged. Reflected traffic stays near 2.4 KB/s; the cost is that
+  a flood can make the server look offline in server lists. Rejected: refusing replies larger than the
+  request (real clients send short extended-info requests).
+- Voice resync: `VoiceCrypt.resyncDue` (5 s without a decryptable packet, at most once per 5 s). Forged
+  UDP can at most cause one small TCP request per 5 s to the server already connected. The example
+  server answers each user at most once per second. A resync resets the replay window to "everything
+  before is seen", so old packets cannot be replayed through it.
+- Not fixable: the protocol's OCB2 and 3-byte tag.
